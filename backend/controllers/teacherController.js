@@ -550,3 +550,193 @@ export const deleteLiveClass = async (req, res) => {
   }
 };
 
+// @desc    Get pending student enrollment requests for teacher's batches
+// @route   GET /api/teacher/approvals
+// @access  Private (Teacher)
+export const getPendingEnrollments = async (req, res) => {
+  try {
+    // Find courses/batches assigned to this teacher
+    const courses = await Course.find({
+      $or: [
+        { instructor: req.user.id },
+        { instructor: req.user.name },
+        { _id: { $in: req.user.teacherInfo?.assignedCourses || [] } }
+      ]
+    });
+    const courseIds = courses.map(c => c._id);
+
+    // Find pending enrollments for these courses
+    const requests = await Enrollment.find({
+      courseId: { $in: courseIds },
+      status: 'pending'
+    })
+      .populate('studentId', 'name email phone')
+      .populate('courseId', 'title category')
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      status: 'success',
+      results: requests.length,
+      data: { requests }
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+};
+
+// @desc    Create a new batch (Course)
+// @route   POST /api/teacher/batches
+// @access  Private (Teacher)
+export const createTeacherBatch = async (req, res) => {
+  try {
+    const { title, description, category, duration, level } = req.body;
+    
+    if (!title || !description || !category || !duration) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Please provide all required fields (title, description, category, duration)'
+      });
+    }
+
+    const categoryImages = {
+      'Development': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=600&auto=format&fit=crop',
+      'AI & ML': 'https://images.unsplash.com/photo-1677442136019-21780efad99a?q=80&w=600&auto=format&fit=crop',
+      'Data Science': 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=600&auto=format&fit=crop',
+      'Programming': 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?q=80&w=600&auto=format&fit=crop',
+      'CA Foundation': 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?q=80&w=600&auto=format&fit=crop'
+    };
+
+    const defaultUrl = categoryImages[category] || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=600&auto=format&fit=crop';
+    const thumbnailUrl = req.body.thumbnailUrl || defaultUrl;
+
+    const newCourse = await Course.create({
+      title,
+      description,
+      category,
+      duration,
+      level: level || 'Beginner',
+      instructor: req.user.name,
+      thumbnail: {
+        url: thumbnailUrl
+      }
+    });
+
+    await User.findByIdAndUpdate(req.user.id, {
+      $addToSet: { 'teacherInfo.assignedCourses': newCourse._id }
+    });
+
+    res.status(201).json({
+      status: 'success',
+      message: 'Batch created successfully!',
+      data: { course: newCourse }
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+};
+
+// @desc    Get sub-batches (Modules) for a teacher's batch
+// @route   GET /api/teacher/batches/:batchId/modules
+// @access  Private (Teacher)
+export const getTeacherSubBatches = async (req, res) => {
+  try {
+    const { batchId } = req.params;
+    const course = await Course.findById(batchId);
+
+    if (!course) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Batch not found'
+      });
+    }
+
+    const isAssigned = 
+      course.instructor.toString() === req.user.id.toString() || 
+      course.instructor === req.user.name || 
+      (req.user.teacherInfo?.assignedCourses && req.user.teacherInfo.assignedCourses.some(id => id.toString() === course._id.toString()));
+
+    if (!isAssigned && req.user.role !== 'admin') {
+      return res.status(403).json({
+        status: 'error',
+        message: 'You are not authorized to view content for this batch'
+      });
+    }
+
+    const modules = await Module.find({ courseId: batchId }).sort({ order: 1 });
+
+    res.status(200).json({
+      status: 'success',
+      data: {
+        course,
+        modules
+      }
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+};
+
+// @desc    Create a new sub-batch (Module) for a teacher's batch
+// @route   POST /api/teacher/batches/:batchId/modules
+// @access  Private (Teacher)
+export const createTeacherSubBatch = async (req, res) => {
+  try {
+    const { batchId } = req.params;
+    const { title, description, order } = req.body;
+
+    if (!title || !description) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Please provide all required fields (title, description)'
+      });
+    }
+
+    const course = await Course.findById(batchId);
+    if (!course) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Batch not found'
+      });
+    }
+
+    const isAssigned = 
+      course.instructor.toString() === req.user.id.toString() || 
+      course.instructor === req.user.name || 
+      (req.user.teacherInfo?.assignedCourses && req.user.teacherInfo.assignedCourses.some(id => id.toString() === course._id.toString()));
+
+    if (!isAssigned && req.user.role !== 'admin') {
+      return res.status(403).json({
+        status: 'error',
+        message: 'You are not authorized to add sub-batches to this batch'
+      });
+    }
+
+    const newModule = await Module.create({
+      title,
+      description,
+      order: order || 1,
+      courseId: batchId
+    });
+
+    res.status(201).json({
+      status: 'success',
+      message: 'Sub-batch created successfully!',
+      data: { module: newModule }
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+};
+

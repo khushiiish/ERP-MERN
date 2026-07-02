@@ -37,6 +37,7 @@ import ParentLiveClasses from './pages/parent/LiveClasses';
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/Dashboard';
 import TeacherLiveClasses from './pages/teacher/LiveClasses';
+import TeacherBatches from './pages/teacher/Batches';
 
 
 // Admin Pages
@@ -92,7 +93,7 @@ function App() {
 
         {/* ── Teacher Routes ── */}
         <Route path="/teacher/dashboard" element={<DashboardRoute Guard={TeacherRoute}><TeacherDashboard /></DashboardRoute>} />
-        <Route path="/teacher/batches" element={<DashboardRoute Guard={TeacherRoute}><ComingSoon title="My Batches" description="Manage your student batches and class groups." /></DashboardRoute>} />
+        <Route path="/teacher/batches" element={<DashboardRoute Guard={TeacherRoute}><TeacherBatches /></DashboardRoute>} />
         <Route path="/teacher/live-classes" element={<DashboardRoute Guard={TeacherRoute}><TeacherLiveClasses /></DashboardRoute>} />
         <Route path="/teacher/materials" element={<DashboardRoute Guard={TeacherRoute}><ComingSoon title="Study Materials" description="Upload and organise study materials for your batches." /></DashboardRoute>} />
         <Route path="/teacher/assignments" element={<DashboardRoute Guard={TeacherRoute}><ComingSoon title="Assignments" description="Create assignments and evaluate student submissions." /></DashboardRoute>} />

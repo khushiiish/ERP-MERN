@@ -7,7 +7,7 @@ import {
   updateStudyMaterial,
   deleteStudyMaterial
 } from '../controllers/studyMaterialController.js';
-import { protect, authorize } from '../middleware/auth.js';
+import { protect, authorize, checkBatchAccess } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -16,7 +16,7 @@ router.get('/', getAllStudyMaterials);
 router.get('/:id', getStudyMaterialById);
 
 // Student routes
-router.post('/:id/download', protect, downloadStudyMaterial);
+router.post('/:id/download', protect, checkBatchAccess, downloadStudyMaterial);
 
 // Admin routes
 router.post('/', protect, authorize('admin'), createStudyMaterial);

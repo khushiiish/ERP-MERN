@@ -14,13 +14,16 @@ import { meetingManager } from '../utils/meetingProvider.js';
 // @access  Private (Student)
 export const getStudentDashboard = async (req, res) => {
   try {
-    const enrollments = await Enrollment.find({ studentId: req.user.id })
+    const enrollments = await Enrollment.find({
+      studentId: req.user.id,
+      status: { $in: ['active', 'approved'] }
+    })
       .populate('courseId', 'title thumbnail instructor category')
       .sort({ enrollmentDate: -1 });
 
     const stats = {
       totalEnrolled: enrollments.length,
-      inProgress: enrollments.filter(e => e.status === 'active' && e.progress < 100).length,
+      inProgress: enrollments.filter(e => ['active', 'approved'].includes(e.status) && e.progress < 100).length,
       completed: enrollments.filter(e => e.status === 'completed' || e.progress === 100).length
     };
 
@@ -44,7 +47,10 @@ export const getStudentDashboard = async (req, res) => {
 // @access  Private (Student)
 export const getMyCourses = async (req, res) => {
   try {
-    const enrollments = await Enrollment.find({ studentId: req.user.id })
+    const enrollments = await Enrollment.find({
+      studentId: req.user.id,
+      status: { $in: ['active', 'approved'] }
+    })
       .populate('courseId')
       .sort({ lastAccessedDate: -1 });
 
@@ -402,7 +408,7 @@ export const recordLiveClassJoin = async (req, res) => {
     const enrollment = await Enrollment.findOne({
       studentId,
       courseId: liveClass.courseId,
-      status: 'active'
+      status: { $in: ['active', 'approved'] }
     });
 
     if (!enrollment) {
@@ -473,6 +479,124 @@ export const recordLiveClassLeave = async (req, res) => {
     res.status(200).json({
       status: 'success',
       data: attendance
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+};
+
+// @desc    Get all available batches with enrollment status
+// @route   GET /api/batches
+// @access  Private (Student)
+export const getAvailableBatches = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+    // Find all published courses
+    const courses = await Course.find({ isPublished: true });
+    // Find all enrollments for this student
+    const enrollments = await Enrollment.find({ studentId });
+
+    // Create a map of courseId -> enrollment status
+    const enrollmentMap = {};
+    enrollments.forEach(e => {
+      enrollmentMap[e.courseId.toString()] = e.status;
+    });
+
+    const batches = courses.map(course => {
+      const status = enrollmentMap[course._id.toString()] || 'none';
+      return {
+        id: course._id,
+        _id: course._id,
+        title: course.title,
+        description: course.description,
+        category: course.category,
+        instructor: course.instructor,
+        price: course.price,
+        discount: course.discount,
+        thumbnail: course.thumbnail,
+        duration: course.duration,
+        level: course.level,
+        rating: course.rating,
+        reviews: course.totalReviews || 0,
+        enrolledStudents: course.enrolledStudents,
+        enrollmentStatus: status
+      };
+    });
+
+    res.status(200).json({
+      status: 'success',
+      results: batches.length,
+      data: { batches }
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+};
+
+// @desc    Request batch enrollment
+// @route   POST /api/batches/:batchId/enroll
+// @access  Private (Student)
+export const requestBatchEnrollment = async (req, res) => {
+  try {
+    const { batchId } = req.params;
+    const studentId = req.user.id;
+
+    // Check if course/batch exists
+    const course = await Course.findById(batchId);
+    if (!course) {
+      return res.status(404).json({
+        status: 'error',
+        message: 'Batch not found'
+      });
+    }
+
+    // Check if already enrolled
+    let enrollment = await Enrollment.findOne({ studentId, courseId: batchId });
+
+    if (enrollment) {
+      if (['active', 'approved'].includes(enrollment.status)) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'You are already enrolled/approved for this batch.'
+        });
+      }
+      if (enrollment.status === 'pending') {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Your enrollment request is already pending verification.'
+        });
+      }
+      
+      // If rejected, allow re-requesting
+      if (enrollment.status === 'rejected') {
+        enrollment.status = 'pending';
+        enrollment.enrollmentDate = Date.now();
+        await enrollment.save();
+        return res.status(200).json({
+          status: 'success',
+          message: 'Enrollment request re-submitted successfully.',
+          data: { enrollment }
+        });
+      }
+    }
+
+    // Create new pending enrollment
+    enrollment = await Enrollment.create({
+      studentId,
+      courseId: batchId,
+      status: 'pending'
+    });
+
+    res.status(201).json({
+      status: 'success',
+      message: 'Enrollment request submitted successfully. Waiting for teacher approval.',
+      data: { enrollment }
     });
   } catch (error) {
     res.status(500).json({

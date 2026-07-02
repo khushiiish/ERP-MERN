@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { batchAPI } from '../../services/api';
+import toast from 'react-hot-toast';
 import {
   ArrowRight,
   BadgeCheck,
@@ -866,37 +868,54 @@ export default function AllCoursesNew() {
     };
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        const res = await axios.get('/api/student/courses/catalog');
-        const data = res?.data?.data?.courses;
-        if (mounted && Array.isArray(data) && data.length) {
-          setCourses(data.map((c, index) => ({
-            id: c._id || c.id || String(index + 1),
-            title: c.title || c.name || 'Course',
-            category: c.category || 'Development',
-            instructor: { name: c.instructor?.name || c.instructor || 'Instructor' },
-            level: c.level || 'Beginner',
-            duration: c.duration || '10 Weeks',
-            rating: Number(c.rating || 4.5),
-            reviews: Number(c.reviews || c.reviewCount || 0),
-            enrolledStudents: Number(c.enrolledStudents || c.enrolled || 0),
-            description: c.description || '',
-            status: (c.status || 'active').toLowerCase(),
-            thumbnail: c.thumbnail || c.banner || null,
-          })));
-        } else if (mounted) {
-          setCourses(fallbackCourses);
-        }
-      } catch {
-        if (mounted) setCourses(fallbackCourses);
-      } finally {
-        if (mounted) setLoading(false);
+  const fetchCourses = async () => {
+    try {
+      setLoading(true);
+      const res = await batchAPI.getAvailable();
+      const data = res?.data?.data?.batches;
+      if (data && Array.isArray(data)) {
+        setCourses(data.map((c, index) => ({
+          id: c._id || c.id || String(index + 1),
+          title: c.title || c.name || 'Course',
+          category: c.category || 'Development',
+          instructor: { name: c.instructor?.name || c.instructor || 'Instructor' },
+          level: c.level || 'Beginner',
+          duration: c.duration || '10 Weeks',
+          rating: Number(c.rating || 4.5),
+          reviews: Number(c.reviews || c.reviewCount || 0),
+          enrolledStudents: Number(c.enrolledStudents || c.enrolled || 0),
+          description: c.description || '',
+          status: (c.status || 'active').toLowerCase(),
+          thumbnail: c.thumbnail || c.banner || null,
+          enrollmentStatus: c.enrollmentStatus || 'none'
+        })));
+      } else {
+        setCourses(fallbackCourses);
       }
-    })();
-    return () => { mounted = false; };
+    } catch (err) {
+      console.error('Error loading batches:', err);
+      setCourses(fallbackCourses);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEnroll = async (batchId) => {
+    try {
+      setLoading(true);
+      const response = await batchAPI.enroll(batchId);
+      toast.success(response.data?.message || 'Enrollment request submitted successfully!');
+      await fetchCourses();
+    } catch (err) {
+      console.error('Error submitting enrollment:', err);
+      toast.error(err.response?.data?.message || 'Failed to submit enrollment request.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCourses();
   }, []);
 
   const categories = useMemo(() => {
@@ -1183,9 +1202,19 @@ export default function AllCoursesNew() {
 
                         {/* Bottom Actions */}
                         <div className="flex items-center gap-2 pt-1">
-                          <Button className="h-11 flex-1 rounded-2xl bg-[#5F4BF2] text-xs font-bold text-white hover:bg-[#4E3CD9]" onClick={() => navigate(`/student/course/${course.id}`)}>
-                            Enroll Now
-                          </Button>
+                          {course.enrollmentStatus === 'active' || course.enrollmentStatus === 'approved' ? (
+                            <Button className="h-11 flex-1 rounded-2xl bg-green-600 text-xs font-bold text-white hover:bg-green-700" onClick={() => navigate(`/student/course/${course.id}`)}>
+                              Access Content
+                            </Button>
+                          ) : course.enrollmentStatus === 'pending' ? (
+                            <Button disabled className="h-11 flex-1 rounded-2xl bg-amber-500 text-xs font-bold text-white opacity-70 cursor-not-allowed">
+                              Pending Teacher Verification
+                            </Button>
+                          ) : (
+                            <Button className="h-11 flex-1 rounded-2xl bg-[#5F4BF2] text-xs font-bold text-white hover:bg-[#4E3CD9]" onClick={() => handleEnroll(course.id)}>
+                              {course.enrollmentStatus === 'rejected' ? 'Re-enroll Now' : 'Enroll Now'}
+                            </Button>
+                          )}
                           <button 
                             onClick={() => setBookmarked((prev) => ({ ...prev, [course.id]: !prev[course.id] }))} 
                             className={cn(
@@ -1246,9 +1275,19 @@ export default function AllCoursesNew() {
                         </div>
                         
                         <div className="flex items-center gap-2">
-                          <Button className="h-11 rounded-2xl bg-[#5F4BF2] px-5 text-xs font-bold text-white hover:bg-[#4E3CD9]" onClick={() => navigate(`/student/course/${course.id}`)}>
-                            Enroll Now
-                          </Button>
+                          {course.enrollmentStatus === 'active' || course.enrollmentStatus === 'approved' ? (
+                            <Button className="h-11 rounded-2xl bg-green-600 px-5 text-xs font-bold text-white hover:bg-green-700" onClick={() => navigate(`/student/course/${course.id}`)}>
+                              Access Content
+                            </Button>
+                          ) : course.enrollmentStatus === 'pending' ? (
+                            <Button disabled className="h-11 rounded-2xl bg-amber-500 px-5 text-xs font-bold text-white opacity-70 cursor-not-allowed">
+                              Pending Teacher Verification
+                            </Button>
+                          ) : (
+                            <Button className="h-11 rounded-2xl bg-[#5F4BF2] px-5 text-xs font-bold text-white hover:bg-[#4E3CD9]" onClick={() => handleEnroll(course.id)}>
+                              {course.enrollmentStatus === 'rejected' ? 'Re-enroll Now' : 'Enroll Now'}
+                            </Button>
+                          )}
                           <button 
                             onClick={() => setBookmarked((prev) => ({ ...prev, [course.id]: !prev[course.id] }))} 
                             className="grid h-11 w-11 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-400 hover:border-violet-200 hover:text-[#5F4BF2] dark:border-white/5 dark:bg-slate-900"

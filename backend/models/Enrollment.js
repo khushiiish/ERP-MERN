@@ -34,8 +34,8 @@ const enrollmentSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['active', 'completed', 'expired'],
-    default: 'active'
+    enum: ['pending', 'approved', 'rejected', 'active', 'completed', 'expired'],
+    default: 'pending'
   },
   expiryDate: {
     type: Date

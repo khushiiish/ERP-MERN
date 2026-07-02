@@ -105,6 +105,12 @@ export const adminAPI = {
   verifyPayment: (id, data) => api.put(`/admin/payments/${id}/verify`, data)
 };
 
+// Batch APIs
+export const batchAPI = {
+  getAvailable: () => api.get('/batches'),
+  enroll: (batchId) => api.post(`/batches/${batchId}/enroll`)
+};
+
 // Parent APIs
 export const parentAPI = {
   getDashboard: () => api.get('/parent/dashboard'),
@@ -121,7 +127,13 @@ export const teacherAPI = {
   getLiveClasses: () => api.get('/teacher/live-classes'),
   createLiveClass: (data) => api.post('/teacher/live-classes', data),
   updateLiveClassStatus: (id, statusData) => api.patch(`/teacher/live-classes/${id}/status`, statusData),
-  deleteLiveClass: (id) => api.delete(`/teacher/live-classes/${id}`)
+  deleteLiveClass: (id) => api.delete(`/teacher/live-classes/${id}`),
+  getPendingEnrollments: () => api.get('/teacher/approvals'),
+  processEnrollment: (requestId, action, rejectionReason) => 
+    api.put(`/approvals/${requestId}`, { action, rejectionReason }),
+  createBatch: (data) => api.post('/teacher/batches', data),
+  getSubBatches: (batchId) => api.get(`/teacher/batches/${batchId}/modules`),
+  createSubBatch: (batchId, data) => api.post(`/teacher/batches/${batchId}/modules`, data)
 };
 
 // Faculty APIs

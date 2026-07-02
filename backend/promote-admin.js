@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
-import User from './src/models/User.js';
+import User from './models/User.js';
 
 dotenv.config();
 

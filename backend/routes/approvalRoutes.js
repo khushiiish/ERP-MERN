@@ -16,7 +16,7 @@ router.post('/request', submitApprovalRequest);
 
 // Admin routes
 router.get('/requests', protect, authorize('admin'), getAllApprovalRequests);
-router.put('/:requestId', protect, authorize('admin'), updateApprovalRequest);
+router.put('/:requestId', protect, authorize('admin', 'teacher'), updateApprovalRequest);
 router.get('/admin/permissions', protect, authorize('admin'), getAllPermissions);
 router.put('/admin/permissions/:role', protect, authorize('admin'), updatePermissions);
 

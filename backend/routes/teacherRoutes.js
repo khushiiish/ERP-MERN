@@ -9,7 +9,11 @@ import {
   getTeacherLiveClasses,
   createLiveClass,
   updateLiveClassStatus,
-  deleteLiveClass
+  deleteLiveClass,
+  getPendingEnrollments,
+  createTeacherBatch,
+  getTeacherSubBatches,
+  createTeacherSubBatch
 } from '../controllers/teacherController.js';
 import { protect, authorize } from '../middleware/auth.js';
 
@@ -31,6 +35,10 @@ router.get('/student/:studentId/progress', getStudentProgress);
 
 // Batches
 router.get('/batches', getTeacherBatches);
+router.post('/batches', createTeacherBatch);
+router.get('/batches/:batchId/modules', getTeacherSubBatches);
+router.post('/batches/:batchId/modules', createTeacherSubBatch);
+router.get('/approvals', getPendingEnrollments);
 
 // Schedule
 router.get('/schedule', getTeacherSchedule);
