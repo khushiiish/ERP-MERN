@@ -3,7 +3,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Ca
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../components/ui/Table';
-import { teacherAPI, attendanceAPI } from '../../services/api';
+import { teacherAPI, attendanceAPI, batchAPI } from '../../services/api';
 import toast from 'react-hot-toast';
 import { 
   Calendar, Users, Check, AlertTriangle, Layers, Save, Edit, RefreshCw 
@@ -26,15 +26,19 @@ export default function TeacherAttendance() {
   useEffect(() => {
     const fetchCourses = async () => {
       try {
-        const res = await teacherAPI.getCourses();
-        const courseData = res.data?.data?.courses || [];
-        setCourses(courseData);
-        if (courseData.length > 0) {
-          setSelectedCourse(courseData[0]._id);
+        const res = await batchAPI.getAll();
+        const batchData = res.data?.data?.batches || [];
+        const mapped = batchData.map(b => ({
+          _id: b._id,
+          title: b.batchName || b.name
+        }));
+        setCourses(mapped);
+        if (mapped.length > 0) {
+          setSelectedCourse(mapped[0]._id);
         }
       } catch (err) {
-        console.error('Error fetching courses:', err);
-        toast.error('Failed to load courses.');
+        console.error('Error fetching batches:', err);
+        toast.error('Failed to load batches.');
       }
     };
     fetchCourses();

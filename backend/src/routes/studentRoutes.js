@@ -8,7 +8,9 @@ import {
   getStudentNotifications,
   getStudentLiveClasses,
   recordLiveClassJoin,
-  recordLiveClassLeave
+  recordLiveClassLeave,
+  getCourseCatalog,
+  requestEnrollment
 } from '../controllers/studentController.js';
 import { protect, authorize } from '../middleware/auth.js';
 
@@ -20,6 +22,8 @@ router.use(authorize('student'));
 
 router.get('/dashboard', getStudentDashboard);
 router.get('/my-courses', getMyCourses);
+router.get('/courses/catalog', getCourseCatalog);
+router.post('/enrollments/request', requestEnrollment);
 router.get('/course/:id/content', getCourseContent);
 router.post('/video/:videoId/complete', markVideoComplete);
 router.get('/enrollment-status/:courseId', checkEnrollmentStatus);

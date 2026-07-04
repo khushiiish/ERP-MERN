@@ -13,6 +13,7 @@ const TeacherBatches = () => {
   const [loading, setLoading] = useState(true);
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [activeTab, setActiveTab] = useState('students'); // 'students', 'courses', 'assignments', 'quizzes'
+  const [pendingApprovals, setPendingApprovals] = useState([]);
 
   // Modals
   const [showCourseModal, setShowCourseModal] = useState(false);
@@ -20,6 +21,11 @@ const TeacherBatches = () => {
   const [showQuizModal, setShowQuizModal] = useState(false);
   const [showSubmissionsModal, setShowSubmissionsModal] = useState(false);
   const [showAttemptsModal, setShowAttemptsModal] = useState(false);
+  const [showCreateBatchModal, setShowCreateBatchModal] = useState(false);
+  const [newBatchForm, setNewBatchForm] = useState({
+    batchName: '',
+    description: ''
+  });
 
   // Forms
   const [courseForm, setCourseForm] = useState({
@@ -89,6 +95,7 @@ const TeacherBatches = () => {
       setLoading(true);
       const response = await batchAPI.getById(batch._id);
       setSelectedBatch(response.data.data.batch);
+      setPendingApprovals(response.data.data.pendingApprovals || []);
       setActiveTab('students');
       
       // Fetch assignments & quizzes
@@ -97,6 +104,45 @@ const TeacherBatches = () => {
     } catch (error) {
       console.error('Error loading batch details:', error);
       toast.error('Failed to load batch details');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApprove = async (enrollmentId) => {
+    try {
+      setLoading(true);
+      const response = await batchAPI.approveEnrollment(enrollmentId);
+      toast.success(response.data?.message || 'Student enrollment approved!');
+      
+      // Refresh batch details
+      const batchRes = await batchAPI.getById(selectedBatch._id);
+      setSelectedBatch(batchRes.data.data.batch);
+      setPendingApprovals(batchRes.data.data.pendingApprovals || []);
+    } catch (error) {
+      console.error('Error approving enrollment:', error);
+      toast.error(error.response?.data?.message || 'Failed to approve enrollment');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateBatch = async (e) => {
+    e.preventDefault();
+    if (!newBatchForm.batchName) {
+      toast.error('Please provide a batch name');
+      return;
+    }
+    try {
+      setLoading(true);
+      const res = await batchAPI.createBatch(newBatchForm);
+      toast.success(res.data?.message || 'Batch created successfully!');
+      setShowCreateBatchModal(false);
+      setNewBatchForm({ batchName: '', description: '' });
+      fetchTeacherBatches();
+    } catch (error) {
+      console.error('Error creating batch:', error);
+      toast.error(error.response?.data?.message || 'Failed to create batch');
     } finally {
       setLoading(false);
     }
@@ -265,12 +311,19 @@ const TeacherBatches = () => {
           </h1>
           <p className="text-sm text-slate-500">Manage learning groups, create curriculum, publish assignments, and grade quizzes.</p>
         </div>
-        {selectedBatch && (
+        {selectedBatch ? (
           <button
             onClick={() => setSelectedBatch(null)}
             className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300 font-semibold text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50"
           >
             Back to Batches
+          </button>
+        ) : (
+          <button
+            onClick={() => setShowCreateBatchModal(true)}
+            className="px-4 py-2.5 bg-primary text-white rounded-xl font-bold text-sm hover:bg-primary/95 flex items-center gap-1.5 shadow-sm shadow-primary/10 transition-all"
+          >
+            <Plus className="w-4 h-4" /> Create Batch
           </button>
         )}
       </div>
@@ -339,6 +392,14 @@ const TeacherBatches = () => {
               <Users className="w-4 h-4" /> Enrolled Students
             </button>
             <button
+              onClick={() => setActiveTab('approvals')}
+              className={`w-full px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2.5 transition-all ${
+                activeTab === 'approvals' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Users className="w-4 h-4 text-amber-500" /> Pending Approvals ({pendingApprovals.length})
+            </button>
+            <button
               onClick={() => setActiveTab('courses')}
               className={`w-full px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2.5 transition-all ${
                 activeTab === 'courses' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -383,6 +444,50 @@ const TeacherBatches = () => {
                         <span className="text-[10px] text-slate-400">{student.phone || 'N/A'}</span>
                       </div>
                     ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* PENDING APPROVALS TAB */}
+            {activeTab === 'approvals' && (
+              <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm">
+                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base mb-4">Pending Approvals ({pendingApprovals.length})</h3>
+                {pendingApprovals.length === 0 ? (
+                  <p className="text-slate-500 text-xs py-8 text-center">No pending enrollment requests for this batch.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase font-semibold">
+                          <th className="py-3">Student Name</th>
+                          <th className="py-3">Email</th>
+                          <th className="py-3">Phone</th>
+                          <th className="py-3">Requested At</th>
+                          <th className="py-3 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pendingApprovals.map(req => (
+                          <tr key={req.enrollmentId} className="border-b border-slate-50 dark:border-slate-800/40 hover:bg-slate-50/50 dark:hover:bg-slate-800/10">
+                            <td className="py-3 font-semibold text-slate-800 dark:text-slate-200">{req.name}</td>
+                            <td className="py-3 text-slate-500 dark:text-slate-400">{req.email}</td>
+                            <td className="py-3 text-slate-500 dark:text-slate-400">{req.phone || 'N/A'}</td>
+                            <td className="py-3 text-slate-400">
+                              {new Date(req.requestedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                            </td>
+                            <td className="py-3 text-right">
+                              <button
+                                onClick={() => handleApprove(req.enrollmentId)}
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition-all"
+                              >
+                                Approve Student
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
@@ -970,6 +1075,55 @@ const TeacherBatches = () => {
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {/* Create Batch Modal */}
+      {showCreateBatchModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-scale-up">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-800/30">
+              <h3 className="font-bold font-display text-slate-800 dark:text-slate-100 text-sm">Create New Batch</h3>
+              <button 
+                onClick={() => setShowCreateBatchModal(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
+            
+            <form onSubmit={handleCreateBatch} className="p-6 space-y-4">
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold text-slate-400 uppercase">Batch Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. CA Intermediate Nov 2026"
+                  value={newBatchForm.batchName}
+                  onChange={(e) => setNewBatchForm(prev => ({ ...prev, batchName: e.target.value }))}
+                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-transparent text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold text-slate-400 uppercase">Description</label>
+                <textarea
+                  placeholder="Provide batch details..."
+                  value={newBatchForm.description}
+                  onChange={(e) => setNewBatchForm(prev => ({ ...prev, description: e.target.value }))}
+                  rows={3}
+                  className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-transparent text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+              
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 bg-primary text-white font-bold text-xs rounded-xl shadow-md shadow-primary/10 hover:bg-primary/95 transition-all flex items-center justify-center gap-1.5"
+              >
+                {loading ? 'Creating...' : 'Create Batch'}
+              </button>
+            </form>
           </div>
         </div>
       )}

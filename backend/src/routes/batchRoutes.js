@@ -17,7 +17,9 @@ import {
   attemptQuiz,
   getQuizAttempts,
   getStudentBatch,
-  getParentStudentProgress
+  getParentStudentProgress,
+  approveEnrollment,
+  createBatchFromTeacher
 } from '../controllers/batchController.js';
 import { protect, authorize } from '../middleware/auth.js';
 
@@ -25,6 +27,8 @@ const router = express.Router();
 
 // All batch routes require authentication
 router.use(protect);
+
+router.post('/create', authorize('teacher', 'admin'), createBatchFromTeacher);
 
 // Student batch routes (must be defined BEFORE /:id to prevent route shadowing)
 router.get('/student/my-batch', authorize('student'), getStudentBatch);
@@ -49,11 +53,14 @@ router.post('/quizzes/:quizId/attempt', authorize('student'), attemptQuiz);
 router.get('/quizzes/:quizId/attempts', authorize('teacher', 'admin'), getQuizAttempts);
 
 // Base Batch CRUD routes
-router.post('/', authorize('admin'), createBatch);
+router.post('/', authorize('admin', 'teacher'), createBatch);
 router.get('/', authorize('admin', 'teacher'), getAllBatches);
 router.get('/:id', authorize('admin', 'teacher', 'student'), getBatchById);
 router.put('/:id', authorize('admin'), updateBatch);
 router.delete('/:id', authorize('admin'), deleteBatch);
+
+// Enrollment Approval route
+router.patch('/enrollments/:id/approve', authorize('teacher', 'admin'), approveEnrollment);
 
 // Course inside batch management
 router.post('/:batchId/courses', authorize('teacher', 'admin'), createCourseInBatch);

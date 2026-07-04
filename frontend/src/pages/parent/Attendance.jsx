@@ -28,14 +28,17 @@ export default function ParentAttendance() {
         const dashRes = await parentAPI.getDashboard();
         setStudentInfo(dashRes.data?.data?.student || null);
 
-        // Fetch child courses list
-        const coursesRes = await parentAPI.getCourses();
-        const courseItems = coursesRes.data?.data || [];
-        const courseList = courseItems.map(item => item.course).filter(Boolean);
-        setCourses(courseList);
+        // Fetch child batches list
+        const batchesRes = await parentAPI.getCourses();
+        const batchItems = batchesRes.data?.data || [];
+        const formattedList = batchItems.map(b => ({
+          _id: b._id,
+          title: b.batchName || b.name || 'Batch Group'
+        }));
+        setCourses(formattedList);
 
-        if (courseList.length > 0) {
-          setSelectedCourse(courseList[0]._id);
+        if (formattedList.length > 0) {
+          setSelectedCourse(formattedList[0]._id);
         }
       } catch (err) {
         console.error('Error loading parent child profile:', err);
@@ -104,7 +107,7 @@ export default function ParentAttendance() {
       {/* Filters */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-card border border-border p-4 rounded-xl">
         <div className="space-y-1">
-          <label className="block text-xs font-bold text-muted-foreground uppercase">Child Course</label>
+          <label className="block text-xs font-bold text-muted-foreground uppercase">Child Batch</label>
           <select
             value={selectedCourse}
             onChange={(e) => setSelectedCourse(e.target.value)}

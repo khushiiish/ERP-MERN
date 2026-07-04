@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import Attendance from '../models/Attendance.js';
 import Enrollment from '../models/Enrollment.js';
 import User from '../models/User.js';
+import Batch from '../models/Batch.js';
 
 // Helper to normalize date to YYYY-MM-DD UTC midnight
 const normalizeDate = (val) => {
@@ -131,9 +132,15 @@ export const getClassDayAttendance = async (req, res) => {
 
     const normalizedDate = normalizeDate(date);
 
-    // Fetch all student enrollments in the course
-    const enrollments = await Enrollment.find({ courseId: classId }).populate('studentId', 'name email');
-    const students = enrollments.map(e => e.studentId).filter(Boolean);
+    // Fetch all student enrollments in the course or batch
+    let students = [];
+    const batch = await Batch.findById(classId).populate('enrolledStudents', 'name email');
+    if (batch) {
+      students = batch.enrolledStudents || [];
+    } else {
+      const enrollments = await Enrollment.find({ courseId: classId }).populate('studentId', 'name email');
+      students = enrollments.map(e => e.studentId).filter(Boolean);
+    }
 
     // Fetch existing attendance logs
     const logs = await Attendance.find({ classId, date: normalizedDate });

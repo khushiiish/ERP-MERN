@@ -49,7 +49,8 @@ export const studentAPI = {
   getNotifications: () => api.get('/student/notifications'),
   getLiveClasses: () => api.get('/student/live-classes'),
   joinLiveClass: (id) => api.post(`/student/live-classes/${id}/join`),
-  leaveLiveClass: (id) => api.post(`/student/live-classes/${id}/leave`)
+  leaveLiveClass: (id) => api.post(`/student/live-classes/${id}/leave`),
+  requestEnrollment: (data) => api.post('/student/enrollments/request', data)
 };
 
 
@@ -189,7 +190,9 @@ export const chatbotAPI = {
 // Batch APIs
 export const batchAPI = {
   create: (data) => api.post('/batches', data),
+  createBatch: (data) => api.post('/batches/create', data),
   getAll: () => api.get('/batches'),
+  approveEnrollment: (id) => api.patch(`/batches/enrollments/${id}/approve`),
   getById: (id) => api.get(`/batches/${id}`),
   update: (id, data) => api.put(`/batches/${id}`, data),
   delete: (id) => api.delete(`/batches/${id}`),

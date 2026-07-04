@@ -2,6 +2,8 @@ import Enrollment from '../models/Enrollment.js';
 import Course from '../models/Course.js';
 import Module from '../models/Module.js';
 import User from '../models/User.js';
+import Batch from '../models/Batch.js';
+import mongoose from 'mongoose';
 import Payment from '../models/Payment.js';
 import LiveClass from '../models/LiveClass.js';
 import Attendance from '../models/Attendance.js';
@@ -477,6 +479,169 @@ export const recordLiveClassLeave = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({
+      status: 'error',
+      message: error.message
+    });
+  }
+};
+
+// @desc    Get course catalog with student enrollment status
+// @route   GET /api/student/courses/catalog
+// @access  Private (Student)
+export const getCourseCatalog = async (req, res) => {
+  try {
+    const studentId = req.user.id;
+
+    // Fetch all active batches from the same collection the teacher writes to
+    const batches = await Batch.find({ isActive: true }).populate('teacherId', 'name email') || [];
+
+    // Fetch all enrollments for this student to determine their status
+    const enrollments = await Enrollment.find({ studentId }) || [];
+
+    // Map batch data directly to the format expected by the student browse layout
+    const formattedBatches = batches.map((batch) => {
+      // Find batch-level enrollment
+      const batchEnrollment = enrollments.find(e => e.batchId?.toString() === batch._id.toString());
+      let status = 'none';
+      if (batchEnrollment) {
+        status = batchEnrollment.status; // 'pending' or 'active'
+      }
+
+      // Dynamic category mapping based on title keywords
+      let category = 'Development';
+      const nameLower = (batch.batchName || batch.name || '').toLowerCase();
+      if (nameLower.includes('gate') || nameLower.includes('computer') || nameLower.includes('code') || nameLower.includes('web') || nameLower.includes('science')) {
+        category = 'Development';
+      } else if (nameLower.includes('ca') || nameLower.includes('intermediate') || nameLower.includes('finance') || nameLower.includes('account') || nameLower.includes('economics')) {
+        category = 'Finance & Accounts';
+      } else {
+        category = 'General Education';
+      }
+
+      // Dynamic Unsplash image selection based on title keywords
+      let thumbnail = 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?q=80&w=600&auto=format&fit=crop'; // general study
+      if (nameLower.includes('gate') || nameLower.includes('computer') || nameLower.includes('science') || nameLower.includes('code') || nameLower.includes('programming')) {
+        thumbnail = 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?q=80&w=600&auto=format&fit=crop'; // laptop / code
+      } else if (nameLower.includes('ca') || nameLower.includes('intermediate') || nameLower.includes('finance') || nameLower.includes('accounting') || nameLower.includes('tax')) {
+        thumbnail = 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?q=80&w=600&auto=format&fit=crop'; // office workspace / calculator
+      }
+
+      return {
+        _id: batch._id,
+        title: batch.batchName || batch.name || 'Batch Group',
+        description: batch.description || '',
+        category: category,
+        instructor: {
+          name: batch.teacherId?.name || 'Teacher User',
+          email: batch.teacherId?.email || ''
+        },
+        price: 0,
+        discount: 0,
+        thumbnail: thumbnail,
+        duration: '12 Weeks',
+        level: 'Beginner',
+        language: 'English',
+        enrolledStudents: batch.enrolledStudents?.length || 0,
+        rating: 4.5,
+        reviews: 0,
+        status: status, // 'none', 'pending', 'active'
+        batchId: batch._id
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      status: 'success',
+      data: { courses: formattedBatches }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      status: 'error',
+      message: error.message || 'Failed to load course catalog'
+    });
+  }
+};
+
+// @desc    Request enrollment in a batch
+// @route   POST /api/student/enrollments/request
+// @access  Private (Student)
+export const requestEnrollment = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  try {
+    const { batchId } = req.body;
+    const studentId = req.user.id;
+
+    if (!batchId) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({
+        success: false,
+        status: 'error',
+        message: 'Please provide a batchId'
+      });
+    }
+
+    const batch = await Batch.findById(batchId);
+    if (!batch) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(404).json({
+        success: false,
+        status: 'error',
+        message: 'Batch not found'
+      });
+    }
+
+    const teacherId = batch.teacherId || batch.teachers[0] || batch.createdBy;
+
+    // Check if enrollment already exists
+    const existing = await Enrollment.findOne({
+      studentId,
+      batchId
+    });
+
+    if (existing) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(400).json({
+        success: false,
+        status: 'error',
+        message: 'Enrollment request already exists for this batch'
+      });
+    }
+
+    // Push studentId to batch.pendingRequests
+    if (!batch.pendingRequests.some(id => id.toString() === studentId.toString())) {
+      batch.pendingRequests.push(studentId);
+      await batch.save({ session });
+    }
+
+    // Create pending enrollment record
+    const enrollment = await Enrollment.create([{
+      studentId,
+      batchId,
+      teacherId,
+      status: 'pending',
+      progress: 0,
+      completedVideos: []
+    }], { session });
+
+    await session.commitTransaction();
+    session.endSession();
+
+    res.status(201).json({
+      success: true,
+      status: 'success',
+      message: 'Enrollment request submitted, pending verification.',
+      data: enrollment[0]
+    });
+  } catch (error) {
+    await session.abortTransaction();
+    session.endSession();
+    res.status(500).json({
+      success: false,
       status: 'error',
       message: error.message
     });

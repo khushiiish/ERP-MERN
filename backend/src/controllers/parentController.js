@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Enrollment from '../models/Enrollment.js';
+import Batch from '../models/Batch.js';
 import Progress from '../models/Progress.js';
 import LiveClass from '../models/LiveClass.js';
 import Notification from '../models/Notification.js';
@@ -255,29 +256,34 @@ export const getParentCourses = async (req, res) => {
 
     if (!studentId) {
       return res.status(404).json({
+        success: false,
         status: 'error',
         message: 'No student linked to this parent account'
       });
     }
 
-    const enrollments = await Enrollment.find({
-      studentId
-    }).populate('courseId');
+    // Find all batches where enrolledStudents contains the studentId
+    const batches = await Batch.find({ enrolledStudents: studentId }).populate('teacherId', 'name email');
 
-    const courses = enrollments.map(enrollment => ({
-      enrollmentId: enrollment._id,
-      progress: enrollment.progress,
-      status: enrollment.status,
-      course: enrollment.courseId
+    const mappedBatches = batches.map(batch => ({
+      _id: batch._id,
+      batchName: batch.batchName,
+      description: batch.description,
+      teacher: batch.teacherId ? {
+        name: batch.teacherId.name,
+        email: batch.teacherId.email
+      } : null,
+      isActive: batch.isActive
     }));
 
     res.status(200).json({
+      success: true,
       status: 'success',
-      results: courses.length,
-      data: courses
+      data: mappedBatches
     });
   } catch (error) {
     res.status(500).json({
+      success: false,
       status: 'error',
       message: error.message
     });
