@@ -21,6 +21,7 @@ const STUDENT_NAV = [
   { label: 'Assignments', icon: ClipboardList, path: '/student/assignments' },
   { label: 'Test Series', icon: ListChecks, path: '/student/tests' },
   { label: 'Progress', icon: BarChart3, path: '/student/progress' },
+  { label: 'Attendance', icon: CalendarDays, path: '/student/attendance' },
   { label: 'Fee & Payments', icon: CreditCard, path: '/student/payments' },
   { label: 'Notifications', icon: Bell, path: '/student/notifications' },
   { label: 'Profile', icon: Settings, path: '/student/profile' },
@@ -34,7 +35,7 @@ const TEACHER_NAV = [
   { label: 'Assignments', icon: ClipboardList, path: '/teacher/assignments' },
   { label: 'Attendance', icon: CalendarDays, path: '/teacher/attendance' },
   { label: 'Test & Results', icon: Award, path: '/teacher/tests' },
-  { label: 'Announcements', icon: Megaphone, path: '/teacher/announcements' },
+  { label: 'Notifications', icon: Bell, path: '/teacher/notifications' },
   { label: 'Profile', icon: Settings, path: '/teacher/profile' },
 ];
 
@@ -56,6 +57,7 @@ const ADMIN_NAV = [
   { label: 'Staff & Roles', icon: Shield, path: '/admin/roles' },
   { group: 'Academic' },
   { label: 'Courses', icon: BookOpen, path: '/admin/courses' },
+  { label: 'Live Classes', icon: Video, path: '/admin/live-classes' },
   { label: 'Batches', icon: School, path: '/admin/batches' },
   { label: 'Study Materials', icon: FolderOpen, path: '/admin/study-materials' },
   { group: 'Finance' },
@@ -65,7 +67,7 @@ const ADMIN_NAV = [
   { label: 'Analytics', icon: PieChart, path: '/admin/analytics' },
   { label: 'Reports', icon: BarChart3, path: '/admin/reports' },
   { group: 'System' },
-  { label: 'Announcements', icon: Megaphone, path: '/admin/announcements' },
+  { label: 'Notifications', icon: Bell, path: '/admin/notifications' },
   { label: 'Hero Section', icon: Home, path: '/admin/hero-section' },
   { label: 'Settings', icon: Settings, path: '/admin/settings' },
 ];

@@ -50,7 +50,7 @@ export default function MyCourses() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {enrollments.map(enr => {
-            const course = enr.courseId || enr.course || {};
+            const course = enr.course || {};
             const progress = enr.progress || 0;
             return (
               <Card key={enr._id} className="overflow-hidden hover:shadow-card transition-shadow group">

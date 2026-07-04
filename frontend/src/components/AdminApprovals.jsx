@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { CheckCircle, XCircle, Clock, Mail, Phone, User, Briefcase, Baby } from 'lucide-react';
-import axios from 'axios';
+import { adminAPI } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -20,13 +20,7 @@ export default function AdminApprovals() {
   const fetchApprovalRequests = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}/approvals/requests?status=${filter}`,
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
+      const response = await adminAPI.getApprovalRequests(filter);
       setRequests(response.data.data.requests);
     } catch (error) {
       console.error('Error fetching approval requests:', error);
@@ -37,12 +31,7 @@ export default function AdminApprovals() {
 
   const handleApprove = async (requestId) => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.put(
-        `${import.meta.env.VITE_API_URL}/approvals/${requestId}`,
-        { action: 'approve' },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      const response = await adminAPI.handleApproval(requestId, { action: 'approve' });
       // Backend returns updated token and user info
       const { token: newToken, user: updatedUser } = response.data.data;
       // Update auth context and local storage
@@ -76,12 +65,7 @@ export default function AdminApprovals() {
     }
 
     try {
-      const token = localStorage.getItem('token');
-      await axios.put(
-        `${import.meta.env.VITE_API_URL}/approvals/${requestId}`,
-        { action: 'reject', rejectionReason },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await adminAPI.handleApproval(requestId, { action: 'reject', rejectionReason });
       await fetchApprovalRequests();
       setSelectedRequest(null);
       setRejectionReason('');

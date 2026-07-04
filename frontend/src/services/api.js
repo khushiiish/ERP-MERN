@@ -102,13 +102,25 @@ export const adminAPI = {
   
   // Payments
   getPendingPayments: () => api.get('/admin/payments/pending'),
-  verifyPayment: (id, data) => api.put(`/admin/payments/${id}/verify`, data)
-};
+  verifyPayment: (id, data) => api.put(`/admin/payments/${id}/verify`, data),
 
-// Batch APIs
-export const batchAPI = {
-  getAvailable: () => api.get('/batches'),
-  enroll: (batchId) => api.post(`/batches/${batchId}/enroll`)
+  // Live Classes
+  getLiveClasses: () => api.get('/admin/live-classes'),
+  createLiveClass: (data) => api.post('/admin/live-classes', data),
+  updateLiveClassStatus: (id, statusData) => api.patch(`/admin/live-classes/${id}/status`, statusData),
+  deleteLiveClass: (id) => api.delete(`/admin/live-classes/${id}`),
+
+  // Permissions
+  getAllPermissions: () => api.get('/approvals/admin/permissions'),
+  updatePermissions: (role, data) => api.put(`/approvals/admin/permissions/${role}`, data),
+
+  // Approvals
+  getApprovalRequests: (filter) => api.get(`/approvals/requests?status=${filter}`),
+  handleApproval: (id, data) => api.put(`/approvals/${id}`, data),
+
+  // Notification management
+  getNotifications: (params) => api.get('/admin/notifications', { params }),
+  sendNotification: (data) => api.post('/admin/notifications', data)
 };
 
 // Parent APIs
@@ -124,16 +136,25 @@ export const parentAPI = {
 // Teacher APIs
 export const teacherAPI = {
   getCourses: () => api.get('/teacher/courses'),
+  getStudents: () => api.get('/teacher/students'),
   getLiveClasses: () => api.get('/teacher/live-classes'),
   createLiveClass: (data) => api.post('/teacher/live-classes', data),
   updateLiveClassStatus: (id, statusData) => api.patch(`/teacher/live-classes/${id}/status`, statusData),
   deleteLiveClass: (id) => api.delete(`/teacher/live-classes/${id}`),
-  getPendingEnrollments: () => api.get('/teacher/approvals'),
-  processEnrollment: (requestId, action, rejectionReason) => 
-    api.put(`/approvals/${requestId}`, { action, rejectionReason }),
-  createBatch: (data) => api.post('/teacher/batches', data),
-  getSubBatches: (batchId) => api.get(`/teacher/batches/${batchId}/modules`),
-  createSubBatch: (batchId, data) => api.post(`/teacher/batches/${batchId}/modules`, data)
+
+  // Course content management
+  getCourseContent: (id) => api.get(`/teacher/courses/${id}/content`),
+  addModule: (courseId, data) => api.post(`/teacher/courses/${courseId}/modules`, data),
+  updateModule: (id, data) => api.put(`/teacher/modules/${id}`, data),
+  deleteModule: (id) => api.delete(`/teacher/modules/${id}`),
+  addVideo: (moduleId, data) => api.post(`/teacher/modules/${moduleId}/videos`, data),
+  deleteVideo: (moduleId, videoId) => api.delete(`/teacher/modules/${moduleId}/videos/${videoId}`),
+  addNote: (moduleId, data) => api.post(`/teacher/modules/${moduleId}/notes`, data),
+  deleteNote: (moduleId, noteId) => api.delete(`/teacher/modules/${moduleId}/notes/${noteId}`),
+
+  // Notification management (course-scoped)
+  getNotifications: (params) => api.get('/teacher/notifications', { params }),
+  sendNotification: (data) => api.post('/teacher/notifications', data)
 };
 
 // Faculty APIs
@@ -163,6 +184,37 @@ export const chatbotAPI = {
       question: message,
       history
     })
+};
+
+// Batch APIs
+export const batchAPI = {
+  create: (data) => api.post('/batches', data),
+  getAll: () => api.get('/batches'),
+  getById: (id) => api.get(`/batches/${id}`),
+  update: (id, data) => api.put(`/batches/${id}`, data),
+  delete: (id) => api.delete(`/batches/${id}`),
+  getUsersList: () => api.get('/batches/users/list'),
+  createCourseInBatch: (batchId, data) => api.post(`/batches/${batchId}/courses`, data),
+  createAssignment: (data) => api.post('/batches/assignments', data),
+  getAssignments: (batchId) => api.get(`/batches/${batchId}/assignments`),
+  submitAssignment: (assignmentId, data) => api.post(`/batches/assignments/${assignmentId}/submit`, data),
+  getSubmissions: (assignmentId) => api.get(`/batches/assignments/${assignmentId}/submissions`),
+  gradeSubmission: (submissionId, data) => api.post(`/batches/assignments/submissions/${submissionId}/grade`, data),
+  createQuiz: (data) => api.post('/batches/quizzes', data),
+  getQuizzes: (batchId) => api.get(`/batches/${batchId}/quizzes`),
+  attemptQuiz: (quizId, data) => api.post(`/batches/quizzes/${quizId}/attempt`, data),
+  getAttempts: (quizId) => api.get(`/batches/quizzes/${quizId}/attempts`),
+  getStudentBatch: () => api.get('/batches/student/my-batch'),
+  getParentStudentProgress: (studentId) => api.get(`/batches/parent/student-progress/${studentId}`)
+};
+
+// Attendance APIs
+export const attendanceAPI = {
+  submit: (data) => api.post('/attendance/submit', data),
+  update: (data) => api.put('/attendance/update', data),
+  getClassDay: (params) => api.get('/attendance/class-day', { params }),
+  getMonthlySummary: (params) => api.get('/attendance/monthly-summary', { params }),
+  getStudentLogs: (params) => api.get('/attendance/student-logs', { params })
 };
 
 export default api;

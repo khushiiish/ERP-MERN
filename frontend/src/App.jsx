@@ -25,6 +25,8 @@ import ProgressTracking from './pages/student/ProgressTracking';
 import StudentProfile from './pages/student/Profile';
 import StudentNotifications from './pages/student/Notifications';
 import StudentLiveClasses from './pages/student/LiveClasses';
+import StudentAssignments from './pages/student/Assignments';
+import StudentTests from './pages/student/Tests';
 
 //Parent Dashboar
 import ParentDashboard from './pages/parent/Dashboard';
@@ -37,7 +39,10 @@ import ParentLiveClasses from './pages/parent/LiveClasses';
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/Dashboard';
 import TeacherLiveClasses from './pages/teacher/LiveClasses';
+import TeacherNotifications from './pages/teacher/Notifications';
 import TeacherBatches from './pages/teacher/Batches';
+import TeacherAttendance from './pages/teacher/TeacherAttendance';
+import StudentAttendance from './pages/student/StudentAttendance';
 
 
 // Admin Pages
@@ -51,9 +56,12 @@ import AdminEnrollments from './pages/admin/Enrollments';
 import AdminStudents from './pages/admin/Students';
 import AdminHeroSection from './pages/admin/HeroSection';
 import AdminAnalytics from './pages/admin/Analytics';
+import AdminNotifications from './pages/admin/Notifications';
 import AdminApprovals from './components/AdminApprovals';
 import AdminPermissions from './components/AdminPermissions';
 import AdminSettings from './pages/admin/Settings';
+import AdminLiveClasses from './pages/admin/LiveClasses';
+import AdminBatches from './pages/admin/Batches';
 
 // Wrapped route with DashboardLayout
 function DashboardRoute({ children, Guard }) {
@@ -84,22 +92,24 @@ function App() {
         <Route path="/student/course/:id" element={<DashboardRoute Guard={PrivateRoute}><CourseContent /></DashboardRoute>} />
         <Route path="/student/live-classes" element={<DashboardRoute Guard={PrivateRoute}><StudentLiveClasses /></DashboardRoute>} />
         <Route path="/student/lectures" element={<DashboardRoute Guard={PrivateRoute}><ComingSoon title="Recorded Lectures" description="Access all recorded class sessions at your convenience." /></DashboardRoute>} />
-        <Route path="/student/assignments" element={<DashboardRoute Guard={PrivateRoute}><ComingSoon title="Assignments" description="Submit and track all your assignments here." /></DashboardRoute>} />
-        <Route path="/student/tests" element={<DashboardRoute Guard={PrivateRoute}><ComingSoon title="Test Series" description="Practice tests and mock exams to sharpen your skills." /></DashboardRoute>} />
+        <Route path="/student/assignments" element={<DashboardRoute Guard={PrivateRoute}><StudentAssignments /></DashboardRoute>} />
+        <Route path="/student/tests" element={<DashboardRoute Guard={PrivateRoute}><StudentTests /></DashboardRoute>} />
         <Route path="/student/progress" element={<DashboardRoute Guard={PrivateRoute}><ProgressTracking /></DashboardRoute>} />
         <Route path="/student/payments" element={<DashboardRoute Guard={PrivateRoute}><ComingSoon title="Fee & Payments" description="View invoices and payment history." /></DashboardRoute>} />
         <Route path="/student/notifications" element={<DashboardRoute Guard={PrivateRoute}><StudentNotifications /></DashboardRoute>} />
         <Route path="/student/profile" element={<DashboardRoute Guard={PrivateRoute}><StudentProfile /></DashboardRoute>} />
+        <Route path="/student/attendance" element={<DashboardRoute Guard={PrivateRoute}><StudentAttendance /></DashboardRoute>} />
 
         {/* ── Teacher Routes ── */}
         <Route path="/teacher/dashboard" element={<DashboardRoute Guard={TeacherRoute}><TeacherDashboard /></DashboardRoute>} />
         <Route path="/teacher/batches" element={<DashboardRoute Guard={TeacherRoute}><TeacherBatches /></DashboardRoute>} />
         <Route path="/teacher/live-classes" element={<DashboardRoute Guard={TeacherRoute}><TeacherLiveClasses /></DashboardRoute>} />
         <Route path="/teacher/materials" element={<DashboardRoute Guard={TeacherRoute}><ComingSoon title="Study Materials" description="Upload and organise study materials for your batches." /></DashboardRoute>} />
-        <Route path="/teacher/assignments" element={<DashboardRoute Guard={TeacherRoute}><ComingSoon title="Assignments" description="Create assignments and evaluate student submissions." /></DashboardRoute>} />
-        <Route path="/teacher/attendance" element={<DashboardRoute Guard={TeacherRoute}><ComingSoon title="Attendance" description="Mark and manage student attendance records." /></DashboardRoute>} />
-        <Route path="/teacher/tests" element={<DashboardRoute Guard={TeacherRoute}><ComingSoon title="Test & Results" description="Create tests and publish results." /></DashboardRoute>} />
-        <Route path="/teacher/announcements" element={<DashboardRoute Guard={TeacherRoute}><ComingSoon title="Announcements" description="Post announcements for your students." /></DashboardRoute>} />
+        <Route path="/teacher/assignments" element={<DashboardRoute Guard={TeacherRoute}><Navigate to="/teacher/batches" replace /></DashboardRoute>} />
+        <Route path="/teacher/attendance" element={<DashboardRoute Guard={TeacherRoute}><TeacherAttendance /></DashboardRoute>} />
+        <Route path="/teacher/tests" element={<DashboardRoute Guard={TeacherRoute}><Navigate to="/teacher/batches" replace /></DashboardRoute>} />
+        <Route path="/teacher/announcements" element={<DashboardRoute Guard={TeacherRoute}><TeacherNotifications /></DashboardRoute>} />
+        <Route path="/teacher/notifications" element={<DashboardRoute Guard={TeacherRoute}><TeacherNotifications /></DashboardRoute>} />
         <Route path="/teacher/profile" element={<DashboardRoute Guard={TeacherRoute}><StudentProfile /></DashboardRoute>} />
 
 
@@ -161,10 +171,11 @@ function App() {
         <Route path="/admin/dashboard" element={<DashboardRoute Guard={AdminRoute}><AdminDashboard /></DashboardRoute>} />
         <Route path="/admin/students" element={<DashboardRoute Guard={AdminRoute}><AdminStudents /></DashboardRoute>} />
         <Route path="/admin/faculty" element={<DashboardRoute Guard={AdminRoute}><AdminFaculty /></DashboardRoute>} />
-        <Route path="/admin/roles" element={<DashboardRoute Guard={AdminRoute}><ComingSoon title="Roles & Permissions" description="Manage user roles and access control." /></DashboardRoute>} />
+        <Route path="/admin/roles" element={<DashboardRoute Guard={AdminRoute}><AdminPermissions /></DashboardRoute>} />
         <Route path="/admin/courses" element={<DashboardRoute Guard={AdminRoute}><AdminCourses /></DashboardRoute>} />
+        <Route path="/admin/live-classes" element={<DashboardRoute Guard={AdminRoute}><AdminLiveClasses /></DashboardRoute>} />
         <Route path="/admin/courses/:id/content" element={<DashboardRoute Guard={AdminRoute}><ManageCourseContent /></DashboardRoute>} />
-        <Route path="/admin/batches" element={<DashboardRoute Guard={AdminRoute}><ComingSoon title="Batch Management" description="Create and manage student batch groups." /></DashboardRoute>} />
+        <Route path="/admin/batches" element={<DashboardRoute Guard={AdminRoute}><AdminBatches /></DashboardRoute>} />
         <Route path="/admin/study-materials" element={<DashboardRoute Guard={AdminRoute}><AdminStudyMaterials /></DashboardRoute>} />
         <Route path="/admin/payments" element={<DashboardRoute Guard={AdminRoute}><AdminPayments /></DashboardRoute>} />
         <Route path="/admin/enrollments" element={<DashboardRoute Guard={AdminRoute}><AdminEnrollments /></DashboardRoute>} />
@@ -172,7 +183,8 @@ function App() {
         <Route path="/admin/permissions" element={<DashboardRoute Guard={AdminRoute}><AdminPermissions /></DashboardRoute>} />
         <Route path="/admin/analytics" element={<DashboardRoute Guard={AdminRoute}><AdminAnalytics /></DashboardRoute>} />
         <Route path="/admin/reports" element={<DashboardRoute Guard={AdminRoute}><ComingSoon title="Reports" description="Download detailed reports on students, revenue, and performance." /></DashboardRoute>} />
-        <Route path="/admin/announcements" element={<DashboardRoute Guard={AdminRoute}><ComingSoon title="Announcements" description="Post announcements to students and teachers." /></DashboardRoute>} />
+        <Route path="/admin/announcements" element={<DashboardRoute Guard={AdminRoute}><AdminNotifications /></DashboardRoute>} />
+        <Route path="/admin/notifications" element={<DashboardRoute Guard={AdminRoute}><AdminNotifications /></DashboardRoute>} />
         <Route path="/admin/hero-section" element={<DashboardRoute Guard={AdminRoute}><AdminHeroSection /></DashboardRoute>} />
         <Route path="/admin/settings" element={<DashboardRoute Guard={AdminRoute}><AdminSettings /></DashboardRoute>} />
 

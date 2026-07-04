@@ -14,8 +14,9 @@ import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { StatCard } from '../../components/ui/Primitives';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../components/ui/Table';
+import { Spinner } from '../../components/ui/Primitives';
 import { formatDate } from '../../lib/utils';
-import axios from 'axios';
+import { studentAPI } from '../../services/api';
 
 const attendanceData = [
   { subject: 'Accounts', attendance: 88 },
@@ -23,12 +24,6 @@ const attendanceData = [
   { subject: 'Tax', attendance: 92 },
   { subject: 'Audit', attendance: 68 },
   { subject: 'FM', attendance: 80 },
-];
-
-const UPCOMING_CLASSES = [
-  { id: 1, title: 'Advanced Auditing', instructor: 'Prof. Mehta', time: 'Today, 3:00 PM', type: 'live' },
-  { id: 2, title: 'Corporate Law', instructor: 'Prof. Sharma', time: 'Tomorrow, 10:00 AM', type: 'live' },
-  { id: 3, title: 'Income Tax Revision', instructor: 'Prof. Gupta', time: 'Mon, 2:00 PM', type: 'recorded' },
 ];
 
 const PENDING_ASSIGNMENTS = [
@@ -41,12 +36,14 @@ export default function StudentDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [courses, setCourses] = useState([]);
+  const [liveClasses, setLiveClasses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [classesLoading, setClassesLoading] = useState(true);
 
   useEffect(() => {
     const fetchCourses = async () => {
       try {
-        const res = await axios.get('/api/student/my-courses');
+        const res = await studentAPI.getMyCourses();
         setCourses(res.data?.data?.enrollments || []);
       } catch {
         setCourses([]);
@@ -54,8 +51,46 @@ export default function StudentDashboard() {
         setLoading(false);
       }
     };
+
+    const fetchLiveClasses = async () => {
+      try {
+        const res = await studentAPI.getLiveClasses();
+        setLiveClasses(res.data?.data || []);
+      } catch {
+        setLiveClasses([]);
+      } finally {
+        setClassesLoading(false);
+      }
+    };
+
     fetchCourses();
+    fetchLiveClasses();
   }, []);
+
+  // Only upcoming + currently live classes, soonest first, capped to 4 for the widget
+  const upcomingClasses = liveClasses
+    .filter((c) => c.status === 'live' || c.status === 'scheduled')
+    .sort((a, b) => {
+      // live classes always float to the top, then by start time
+      if (a.status === 'live' && b.status !== 'live') return -1;
+      if (b.status === 'live' && a.status !== 'live') return 1;
+      return new Date(a.startTime) - new Date(b.startTime);
+    })
+    .slice(0, 4);
+
+  const formatClassTime = (startStr) => {
+    const start = new Date(startStr);
+    if (isNaN(start.getTime())) return '';
+    const today = new Date();
+    const isToday = start.toDateString() === today.toDateString();
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    const isTomorrow = start.toDateString() === tomorrow.toDateString();
+    const time = start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    if (isToday) return `Today, ${time}`;
+    if (isTomorrow) return `Tomorrow, ${time}`;
+    return start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + `, ${time}`;
+  };
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -65,7 +100,11 @@ export default function StudentDashboard() {
           <div className="flex items-start justify-between">
             <div>
               <h1 className="text-2xl font-bold font-display">Good {new Date().getHours() < 12 ? 'Morning' : new Date().getHours() < 17 ? 'Afternoon' : 'Evening'}, {user?.name?.split(' ')[0]}! 👋</h1>
-              <p className="text-primary-100 mt-1 text-sm">You have 2 upcoming classes and 2 pending assignments today.</p>
+              <p className="text-primary-100 mt-1 text-sm">
+                {upcomingClasses.length > 0
+                  ? `You have ${upcomingClasses.length} upcoming ${upcomingClasses.length === 1 ? 'class' : 'classes'} for your enrolled courses.`
+                  : 'No upcoming live classes scheduled right now.'}
+              </p>
             </div>
             <div className="hidden sm:flex items-center gap-2 bg-white/20 rounded-xl px-4 py-2">
               <Calendar className="w-4 h-4" />
@@ -77,7 +116,7 @@ export default function StudentDashboard() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard title="Enrolled Courses" value={courses.length || 3} icon={BookOpen} color="blue" loading={loading} />
+        <StatCard title="Enrolled Courses" value={courses.length} icon={BookOpen} color="blue" loading={loading} />
         <StatCard title="Avg Attendance" value="82%" icon={CheckCircle} color="green" trend="up" trendValue={4} />
         <StatCard title="Assignments Due" value="2" icon={ClipboardList} color="amber" subtitle="This week" />
         <StatCard title="Tests Completed" value="14" icon={Award} color="violet" trend="up" trendValue={2} />
@@ -110,23 +149,49 @@ export default function StudentDashboard() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            {UPCOMING_CLASSES.map(cls => (
-              <div key={cls.id} className="flex items-center gap-4 p-3 rounded-xl border border-border hover:bg-accent/50 transition-colors group">
-                <div className={`p-2.5 rounded-xl flex-shrink-0 ${cls.type === 'live' ? 'bg-primary/10 text-primary' : 'bg-violet-500/10 text-violet-500'}`}>
-                  {cls.type === 'live' ? <Video className="w-5 h-5" /> : <PlayCircle className="w-5 h-5" />}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-sm text-foreground truncate">{cls.title}</p>
-                  <p className="text-xs text-muted-foreground">{cls.instructor} · {cls.time}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant={cls.type === 'live' ? 'default' : 'secondary'}>{cls.type === 'live' ? 'Live' : 'Recorded'}</Badge>
-                  {cls.type === 'live' && (
-                    <Button size="sm" className="hidden group-hover:flex">Join</Button>
-                  )}
-                </div>
+            {classesLoading ? (
+              <div className="flex flex-col items-center justify-center py-10 gap-2">
+                <Spinner size="md" />
+                <p className="text-xs text-muted-foreground">Loading your class schedule...</p>
               </div>
-            ))}
+            ) : upcomingClasses.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 text-center">
+                <div className="w-11 h-11 rounded-full bg-muted flex items-center justify-center mb-3">
+                  <Video className="w-5 h-5 text-muted-foreground" />
+                </div>
+                <p className="text-sm font-medium text-foreground">No upcoming classes</p>
+                <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+                  Live classes for your enrolled courses will appear here once your teachers schedule them.
+                </p>
+              </div>
+            ) : (
+              upcomingClasses.map(cls => {
+                const isLive = cls.status === 'live';
+                return (
+                  <div key={cls._id} className="flex items-center gap-4 p-3 rounded-xl border border-border hover:bg-accent/50 transition-colors group">
+                    <div className={`p-2.5 rounded-xl flex-shrink-0 ${isLive ? 'bg-rose-500/10 text-rose-500' : 'bg-primary/10 text-primary'}`}>
+                      {isLive ? <Video className="w-5 h-5" /> : <Clock className="w-5 h-5" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm text-foreground truncate">{cls.title}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {cls.courseId?.title || 'Course'} · {cls.teacherId?.name || 'Instructor'} · {formatClassTime(cls.startTime)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <Badge variant={isLive ? 'destructive' : 'secondary'}>{isLive ? 'Live' : 'Upcoming'}</Badge>
+                      <Button
+                        size="sm"
+                        variant={isLive ? 'default' : 'ghost'}
+                        onClick={() => navigate('/student/live-classes')}
+                      >
+                        {isLive ? 'Join' : 'View'}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </CardContent>
         </Card>
       </div>

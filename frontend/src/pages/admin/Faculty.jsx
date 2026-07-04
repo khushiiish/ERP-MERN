@@ -160,7 +160,10 @@ const AdminFaculty = () => {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center space-x-3">
                   <img
-                    src={member.image?.url || `https://ui-avatars.com/api/?name=${member.name}&background=3B82F6&color=fff&size=128`}
+                    src={(!member.image?.url || member.image.url.includes('avatar-placeholder.png'))
+                      ? `https://ui-avatars.com/api/?name=${encodeURIComponent(member.name)}&background=3B82F6&color=fff&size=128`
+                      : member.image.url
+                    }
                     alt={member.name}
                     className="w-16 h-16 rounded-full object-cover"
                   />

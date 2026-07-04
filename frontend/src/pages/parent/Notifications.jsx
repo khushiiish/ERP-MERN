@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { parentAPI } from '../../services/api';
-import { Bell, CheckCircle2, AlertTriangle, Info, RefreshCw } from 'lucide-react';
+import { Bell, CheckCircle2, AlertTriangle, Info, RefreshCw, Paperclip, Download } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import {
   Card,
   CardHeader,
@@ -32,12 +34,14 @@ export default function ParentNotifications() {
     loadNotifications();
   }, [loadNotifications]);
 
-  // Sort notifications from newest to oldest based on createdAt
-  const sortedNotifications = [...notifications].sort((a, b) => {
-    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-  });
+  // Sort and filter out expired notifications
+  const sortedNotifications = [...notifications]
+    .filter(n => !n.expiryDate || new Date(n.expiryDate) >= new Date())
+    .sort((a, b) => {
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
 
-  const generalNotifications = sortedNotifications.filter(n => n.section === 'general');
+  const generalNotifications = sortedNotifications.filter(n => n.section === 'general' || n.section === 'system');
   const courseNotifications = sortedNotifications.filter(n => n.section === 'course');
 
   const displayNotifications = activeTab === 'general' ? generalNotifications : courseNotifications;
@@ -204,12 +208,27 @@ export default function ParentNotifications() {
                         )}
                       </div>
 
-                      <p className="text-sm text-foreground/80 mt-1">
-                        {notification.message}
-                      </p>
+                      <div className="text-sm text-foreground/85 mt-1.5 prose dark:prose-invert max-w-none">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{notification.message}</ReactMarkdown>
+                      </div>
+
+                      {notification.attachment?.url && (
+                        <div className="mt-3 flex items-center">
+                          <a
+                            href={notification.attachment.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer"
+                          >
+                            <Paperclip className="w-3.5 h-3.5" />
+                            <span>{notification.attachment.name || 'Attachment'}</span>
+                            <Download className="w-3.5 h-3.5 ml-1 text-muted-foreground" />
+                          </a>
+                        </div>
+                      )}
 
                       {notification.createdAt && (
-                        <p className="text-xs text-muted-foreground mt-2">
+                        <p className="text-xs text-muted-foreground mt-2.5">
                           {formatDateTime(notification.createdAt)}
                         </p>
                       )}

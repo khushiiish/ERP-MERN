@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import dns from 'dns';
-import User from './models/User.js';
-import Course from './models/Course.js';
-import Enrollment from './models/Enrollment.js';
+import User from './src/models/User.js';
+import Course from './src/models/Course.js';
+import Enrollment from './src/models/Enrollment.js';
 
 dns.setServers(['8.8.8.8', '1.1.1.1']);
 

@@ -1,733 +1,980 @@
 import { useState, useEffect } from 'react';
-import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { Badge } from '../../components/ui/Badge';
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../../components/ui/Table';
-import { Avatar } from '../../components/ui/Avatar';
-import { teacherAPI } from '../../services/api';
+import { batchAPI, teacherAPI } from '../../services/api';
 import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 import { 
-  School, Users, Check, X, ShieldAlert, BookOpen, Clock, Phone, Mail, 
-  Plus, ArrowLeft, Layers, FileText, ChevronRight, Sparkles 
+  School, Users, BookOpen, ClipboardList, Award, Plus, 
+  ChevronRight, Calendar, ExternalLink, CheckCircle, FileText, Send, Trash, Edit 
 } from 'lucide-react';
-import { cn, formatDate } from '../../lib/utils';
 
-export default function TeacherBatches() {
-  const [activeTab, setActiveTab] = useState('batches');
+const TeacherBatches = () => {
+  const navigate = useNavigate();
   const [batches, setBatches] = useState([]);
-  const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
-  
-  // Selection / Sub-batch view state
   const [selectedBatch, setSelectedBatch] = useState(null);
-  const [subBatches, setSubBatches] = useState([]);
-  const [loadingSubBatches, setLoadingSubBatches] = useState(false);
+  const [activeTab, setActiveTab] = useState('students'); // 'students', 'courses', 'assignments', 'quizzes'
 
-  // Modals state
-  const [showBatchModal, setShowBatchModal] = useState(false);
-  const [showSubBatchModal, setShowSubBatchModal] = useState(false);
-  const [showRejectModal, setShowRejectModal] = useState(false);
-  const [processingId, setProcessingId] = useState(null);
+  // Modals
+  const [showCourseModal, setShowCourseModal] = useState(false);
+  const [showAssignmentModal, setShowAssignmentModal] = useState(false);
+  const [showQuizModal, setShowQuizModal] = useState(false);
+  const [showSubmissionsModal, setShowSubmissionsModal] = useState(false);
+  const [showAttemptsModal, setShowAttemptsModal] = useState(false);
 
-  // Batch Form State
-  const [batchForm, setBatchForm] = useState({
+  // Forms
+  const [courseForm, setCourseForm] = useState({
     title: '',
     description: '',
-    category: 'Development',
-    duration: '',
-    level: 'Beginner',
-    thumbnailUrl: ''
+    category: 'CA Intermediate',
+    price: 0,
+    duration: '3 months',
+    level: 'Intermediate',
+    language: 'English'
   });
 
-  // Sub-batch Form State
-  const [subBatchForm, setSubBatchForm] = useState({
+  const [assignmentForm, setAssignmentForm] = useState({
     title: '',
     description: '',
-    order: 1
+    dueDate: '',
+    courseId: '',
+    batchId: ''
   });
 
-  // Rejection state
-  const [selectedRequestId, setSelectedRequestId] = useState(null);
-  const [rejectionReason, setRejectionReason] = useState('');
+  const [quizForm, setQuizForm] = useState({
+    title: '',
+    description: '',
+    courseId: '',
+    batchId: '',
+    dueDate: '',
+    duration: 30,
+    questions: [
+      { questionText: '', options: ['', '', '', ''], correctOptionIndex: 0, points: 1 }
+    ]
+  });
+
+  // Dynamic Data Lists
+  const [assignments, setAssignments] = useState([]);
+  const [quizzes, setQuizzes] = useState([]);
+  const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const [submissions, setSubmissions] = useState([]);
+  const [selectedQuiz, setSelectedQuiz] = useState(null);
+  const [attempts, setAttempts] = useState([]);
+
+  // Grading State
+  const [gradingForm, setGradingForm] = useState({
+    submissionId: '',
+    grade: '',
+    feedback: ''
+  });
 
   useEffect(() => {
-    fetchData();
+    fetchTeacherBatches();
   }, []);
 
-  const fetchData = async () => {
+  const fetchTeacherBatches = async () => {
     try {
       setLoading(true);
-      const [batchesRes, requestsRes] = await Promise.all([
-        teacherAPI.getCourses(),
-        teacherAPI.getPendingEnrollments()
-      ]);
-      setBatches(batchesRes.data?.data?.courses || []);
-      setRequests(requestsRes.data?.data?.requests || []);
-    } catch (err) {
-      console.error('Error fetching teacher data:', err);
-      toast.error('Failed to load dashboard data.');
+      const response = await batchAPI.getAll();
+      setBatches(response.data.data.batches);
+    } catch (error) {
+      console.error('Error fetching teacher batches:', error);
+      toast.error('Failed to load assigned batches');
     } finally {
       setLoading(false);
     }
   };
 
-  const loadSubBatches = async (batchId) => {
-    try {
-      setLoadingSubBatches(true);
-      const res = await teacherAPI.getSubBatches(batchId);
-      setSubBatches(res.data?.data?.modules || []);
-    } catch (err) {
-      console.error('Error loading sub-batches:', err);
-      toast.error('Failed to load sub-batches.');
-    } finally {
-      setLoadingSubBatches(false);
-    }
-  };
-
-  const handleBatchClick = (batch) => {
-    setSelectedBatch(batch);
-    loadSubBatches(batch._id);
-  };
-
-  const handleCreateBatch = async (e) => {
-    e.preventDefault();
+  const handleSelectBatch = async (batch) => {
     try {
       setLoading(true);
-      const res = await teacherAPI.createBatch(batchForm);
-      toast.success(res.data?.message || 'Batch created successfully!');
-      setShowBatchModal(false);
-      setBatchForm({
-        title: '',
-        description: '',
-        category: 'Development',
-        duration: '',
-        level: 'Beginner',
-        thumbnailUrl: ''
-      });
-      // Refresh list
-      const batchesRes = await teacherAPI.getCourses();
-      setBatches(batchesRes.data?.data?.courses || []);
-    } catch (err) {
-      console.error('Error creating batch:', err);
-      toast.error(err.response?.data?.message || 'Failed to create batch.');
+      const response = await batchAPI.getById(batch._id);
+      setSelectedBatch(response.data.data.batch);
+      setActiveTab('students');
+      
+      // Fetch assignments & quizzes
+      fetchAssignments(batch._id);
+      fetchQuizzes(batch._id);
+    } catch (error) {
+      console.error('Error loading batch details:', error);
+      toast.error('Failed to load batch details');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleCreateSubBatch = async (e) => {
-    e.preventDefault();
-    if (!selectedBatch) return;
+  const fetchAssignments = async (batchId) => {
     try {
-      setLoadingSubBatches(true);
-      const res = await teacherAPI.createSubBatch(selectedBatch._id, subBatchForm);
-      toast.success(res.data?.message || 'Sub-batch created successfully!');
-      setShowSubBatchModal(false);
-      setSubBatchForm({
+      const response = await batchAPI.getAssignments(batchId);
+      setAssignments(response.data.data.assignments);
+    } catch (error) {
+      console.error('Error loading assignments:', error);
+    }
+  };
+
+  const fetchQuizzes = async (batchId) => {
+    try {
+      const response = await batchAPI.getQuizzes(batchId);
+      setQuizzes(response.data.data.quizzes);
+    } catch (error) {
+      console.error('Error loading quizzes:', error);
+    }
+  };
+
+  // Course Actions
+  const handleCreateCourse = async (e) => {
+    e.preventDefault();
+    try {
+      await batchAPI.createCourseInBatch(selectedBatch._id, courseForm);
+      toast.success('Course created inside batch!');
+      setShowCourseModal(false);
+      // Reload batch details
+      handleSelectBatch(selectedBatch);
+    } catch (error) {
+      console.error('Error creating course:', error);
+      toast.error(error.response?.data?.message || 'Failed to create course');
+    }
+  };
+
+  // Assignment Actions
+  const handleCreateAssignment = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...assignmentForm,
+        batchId: selectedBatch._id
+      };
+      await batchAPI.createAssignment(payload);
+      toast.success('Assignment published successfully!');
+      setShowAssignmentModal(false);
+      setAssignmentForm({ title: '', description: '', dueDate: '', courseId: '', batchId: '' });
+      fetchAssignments(selectedBatch._id);
+    } catch (error) {
+      console.error('Error publishing assignment:', error);
+      toast.error(error.response?.data?.message || 'Failed to create assignment');
+    }
+  };
+
+  const handleViewSubmissions = async (assignment) => {
+    try {
+      setSelectedAssignment(assignment);
+      const response = await batchAPI.getSubmissions(assignment._id);
+      setSubmissions(response.data.data.submissions);
+      setShowSubmissionsModal(true);
+    } catch (error) {
+      console.error('Error loading submissions:', error);
+      toast.error('Failed to load submissions');
+    }
+  };
+
+  const handleGradeSubmission = async (e) => {
+    e.preventDefault();
+    try {
+      await batchAPI.gradeSubmission(gradingForm.submissionId, {
+        grade: gradingForm.grade,
+        feedback: gradingForm.feedback
+      });
+      toast.success('Grade submitted successfully!');
+      // Refresh submissions
+      const response = await batchAPI.getSubmissions(selectedAssignment._id);
+      setSubmissions(response.data.data.submissions);
+      setGradingForm({ submissionId: '', grade: '', feedback: '' });
+    } catch (error) {
+      console.error('Error grading submission:', error);
+      toast.error('Failed to submit grade');
+    }
+  };
+
+  // Quiz Actions
+  const handleAddQuestion = () => {
+    setQuizForm(prev => ({
+      ...prev,
+      questions: [...prev.questions, { questionText: '', options: ['', '', '', ''], correctOptionIndex: 0, points: 1 }]
+    }));
+  };
+
+  const handleRemoveQuestion = (idx) => {
+    if (quizForm.questions.length === 1) return;
+    setQuizForm(prev => ({
+      ...prev,
+      questions: prev.questions.filter((_, i) => i !== idx)
+    }));
+  };
+
+  const handleQuestionChange = (idx, field, value) => {
+    setQuizForm(prev => {
+      const questions = [...prev.questions];
+      questions[idx][field] = value;
+      return { ...prev, questions };
+    });
+  };
+
+  const handleOptionChange = (qIdx, optIdx, val) => {
+    setQuizForm(prev => {
+      const questions = [...prev.questions];
+      questions[qIdx].options[optIdx] = val;
+      return { ...prev, questions };
+    });
+  };
+
+  const handleCreateQuiz = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...quizForm,
+        batchId: selectedBatch._id
+      };
+      await batchAPI.createQuiz(payload);
+      toast.success('Quiz created successfully!');
+      setShowQuizModal(false);
+      setQuizForm({
         title: '',
         description: '',
-        order: subBatches.length + 1
+        courseId: '',
+        batchId: '',
+        dueDate: '',
+        duration: 30,
+        questions: [{ questionText: '', options: ['', '', '', ''], correctOptionIndex: 0, points: 1 }]
       });
-      // Reload sub-batches list
-      await loadSubBatches(selectedBatch._id);
-    } catch (err) {
-      console.error('Error creating sub-batch:', err);
-      toast.error(err.response?.data?.message || 'Failed to create sub-batch.');
-    } finally {
-      setLoadingSubBatches(false);
+      fetchQuizzes(selectedBatch._id);
+    } catch (error) {
+      console.error('Error creating quiz:', error);
+      toast.error(error.response?.data?.message || 'Failed to create quiz');
     }
   };
 
-  const handleApprove = async (requestId) => {
+  const handleViewAttempts = async (quiz) => {
     try {
-      setProcessingId(requestId);
-      const res = await teacherAPI.processEnrollment(requestId, 'approve');
-      toast.success(res.data?.message || 'Enrollment request approved!');
-      
-      // Update local state instantly
-      setRequests(prev => prev.filter(r => r._id !== requestId));
-      // Re-fetch batches to update count
-      const batchesRes = await teacherAPI.getCourses();
-      setBatches(batchesRes.data?.data?.courses || []);
-    } catch (err) {
-      console.error('Error approving enrollment:', err);
-      toast.error(err.response?.data?.message || 'Failed to approve enrollment.');
-    } finally {
-      setProcessingId(null);
+      setSelectedQuiz(quiz);
+      const response = await batchAPI.getAttempts(quiz._id);
+      setAttempts(response.data.data.attempts);
+      setShowAttemptsModal(true);
+    } catch (error) {
+      console.error('Error loading attempts:', error);
+      toast.error('Failed to load attempts');
     }
   };
-
-  const openRejectModal = (requestId) => {
-    setSelectedRequestId(requestId);
-    setRejectionReason('');
-    setShowRejectModal(true);
-  };
-
-  const handleReject = async () => {
-    if (!selectedRequestId) return;
-    try {
-      setProcessingId(selectedRequestId);
-      setShowRejectModal(false);
-      const res = await teacherAPI.processEnrollment(selectedRequestId, 'reject', rejectionReason);
-      toast.success(res.data?.message || 'Enrollment request rejected.');
-      
-      // Update local state instantly
-      setRequests(prev => prev.filter(r => r._id !== selectedRequestId));
-    } catch (err) {
-      console.error('Error rejecting enrollment:', err);
-      toast.error(err.response?.data?.message || 'Failed to reject enrollment.');
-    } finally {
-      setProcessingId(null);
-      setSelectedRequestId(null);
-    }
-  };
-
-  if (loading && batches.length === 0 && requests.length === 0) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-emerald-500"></div>
-      </div>
-    );
-  }
 
   return (
-    <div className="space-y-6 animate-fade-in pb-10">
-      {/* Welcome Banner */}
-      <div className="page-header">
-        <div className="bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-2xl p-6 text-white shadow-lg shadow-emerald-500/10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h1 className="text-2xl font-bold font-display">Batch Management & Approvals 👨‍🏫</h1>
-            <p className="text-emerald-100 mt-1 text-sm">
-              Manage your student batches, course modules, and verify enrollment requests.
-            </p>
-          </div>
-          <Button 
-            onClick={() => setShowBatchModal(true)}
-            className="bg-white text-emerald-700 hover:bg-emerald-50 font-bold shadow-md gap-2"
-          >
-            <Plus className="w-4 h-4" /> Create Batch
-          </Button>
+    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-2xl font-bold font-display text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <School className="w-7 h-7 text-primary" />
+            My Batches
+          </h1>
+          <p className="text-sm text-slate-500">Manage learning groups, create curriculum, publish assignments, and grade quizzes.</p>
         </div>
+        {selectedBatch && (
+          <button
+            onClick={() => setSelectedBatch(null)}
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300 font-semibold text-sm hover:bg-slate-50 dark:hover:bg-slate-800/50"
+          >
+            Back to Batches
+          </button>
+        )}
       </div>
 
-      {/* Tabs Navigation */}
-      <div className="flex border-b border-border">
-        <button
-          onClick={() => {
-            setActiveTab('batches');
-            setSelectedBatch(null);
-          }}
-          className={cn(
-            "px-6 py-3 font-semibold text-sm transition-all border-b-2 -mb-px flex items-center gap-2",
-            activeTab === 'batches' 
-              ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" 
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <School className="w-4 h-4" />
-          My Batches ({batches.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('approvals')}
-          className={cn(
-            "px-6 py-3 font-semibold text-sm transition-all border-b-2 -mb-px flex items-center gap-2 relative",
-            activeTab === 'approvals' 
-              ? "border-emerald-500 text-emerald-600 dark:text-emerald-400" 
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          )}
-        >
-          <Users className="w-4 h-4" />
-          Enrollment Requests
-          {requests.length > 0 && (
-            <span className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold ml-1 animate-pulse">
-              {requests.length}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* Content Area */}
-      {activeTab === 'batches' ? (
-        selectedBatch ? (
-          /* Detailed Sub-Batches / Modules View */
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <button 
-                onClick={() => setSelectedBatch(null)}
-                className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground font-semibold transition-colors"
+      {!selectedBatch ? (
+        /* Batches List */
+        loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2].map(i => (
+              <div key={i} className="animate-pulse bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-2xl h-44"></div>
+            ))}
+          </div>
+        ) : batches.length === 0 ? (
+          <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
+            <School className="w-16 h-16 text-slate-300 dark:text-slate-700 mx-auto mb-4" />
+            <h3 className="text-lg font-bold text-slate-700 dark:text-slate-300">No batches assigned</h3>
+            <p className="text-slate-500 text-sm mt-1">You are not currently assigned to any active batch groups. Contact Admin.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {batches.map((batch) => (
+              <div 
+                key={batch._id}
+                className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
               >
-                <ArrowLeft className="w-4 h-4" /> Back to Batches
-              </button>
-              <Button
-                onClick={() => {
-                  setSubBatchForm(prev => ({ ...prev, order: subBatches.length + 1 }));
-                  setShowSubBatchModal(true);
-                }}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 text-xs font-bold"
-              >
-                <Plus className="w-4 h-4" /> Add Sub-batch
-              </Button>
-            </div>
-
-            <Card className="overflow-hidden border-emerald-500/10">
-              <div className="p-6 bg-gradient-to-r from-emerald-50 to-teal-50/30 dark:from-emerald-950/20 dark:to-teal-950/5 border-b border-border">
-                <div className="flex items-center gap-2.5 mb-2">
-                  <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                    {selectedBatch.category}
-                  </Badge>
-                  <Badge variant="outline">
-                    {selectedBatch.level}
-                  </Badge>
+                <div>
+                  <h3 className="font-bold text-slate-800 dark:text-slate-100 font-display text-lg mb-2">{batch.name}</h3>
+                  {batch.description && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-4 leading-relaxed">{batch.description}</p>
+                  )}
                 </div>
-                <h2 className="text-xl font-bold text-foreground">{selectedBatch.title}</h2>
-                <p className="text-sm text-muted-foreground mt-2 max-w-3xl leading-relaxed">
-                  {selectedBatch.description}
-                </p>
+
+                <div className="space-y-4 pt-4 border-t border-slate-50 dark:border-slate-800/50">
+                  <div className="flex gap-4 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5 text-emerald-500" /> {batch.students?.length || 0} Students</span>
+                    <span className="flex items-center gap-1"><BookOpen className="w-3.5 h-3.5 text-blue-500" /> {batch.courses?.length || 0} Courses</span>
+                  </div>
+
+                  <button
+                    onClick={() => handleSelectBatch(batch)}
+                    className="w-full py-2 bg-primary/10 hover:bg-primary text-primary hover:text-white font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1"
+                  >
+                    Manage Batch <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
+            ))}
+          </div>
+        )
+      ) : (
+        /* Batch Dashboard View */
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Sidebar Tabs */}
+          <div className="lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-4 rounded-2xl shadow-sm h-fit space-y-1">
+            <div className="pb-3 mb-2 border-b border-slate-100 dark:border-slate-800/60">
+              <h3 className="font-bold text-slate-800 dark:text-slate-100 font-display text-md truncate">{selectedBatch.name}</h3>
+              <p className="text-[10px] text-slate-400 uppercase mt-0.5">Teacher Controls</p>
+            </div>
+            
+            <button
+              onClick={() => setActiveTab('students')}
+              className={`w-full px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2.5 transition-all ${
+                activeTab === 'students' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Users className="w-4 h-4" /> Enrolled Students
+            </button>
+            <button
+              onClick={() => setActiveTab('courses')}
+              className={`w-full px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2.5 transition-all ${
+                activeTab === 'courses' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <BookOpen className="w-4 h-4" /> Batch Courses
+            </button>
+            <button
+              onClick={() => setActiveTab('assignments')}
+              className={`w-full px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2.5 transition-all ${
+                activeTab === 'assignments' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <ClipboardList className="w-4 h-4" /> Assignments
+            </button>
+            <button
+              onClick={() => setActiveTab('quizzes')}
+              className={`w-full px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2.5 transition-all ${
+                activeTab === 'quizzes' ? 'bg-primary text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Award className="w-4 h-4" /> Quizzes & Tests
+            </button>
+          </div>
 
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-bold text-sm flex items-center gap-2 text-foreground">
-                    <Layers className="w-4 h-4 text-emerald-500" />
-                    Sub-Batches / Course Modules ({subBatches.length})
-                  </h3>
-                </div>
-
-                {loadingSubBatches && subBatches.length === 0 ? (
-                  <div className="flex justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-emerald-500"></div>
-                  </div>
-                ) : subBatches.length === 0 ? (
-                  <div className="text-center py-12 border-2 border-dashed border-border rounded-xl">
-                    <Layers className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-                    <h4 className="font-semibold text-sm mb-1">No Sub-batches Created Yet</h4>
-                    <p className="text-xs text-muted-foreground mb-4">Add sub-batches like HTML, CSS, JavaScript, or Backend to organize this batch.</p>
-                    <Button
-                      onClick={() => setShowSubBatchModal(true)}
-                      size="sm"
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                    >
-                      Create First Sub-batch
-                    </Button>
-                  </div>
+          {/* Main Dashboard Panel */}
+          <div className="lg:col-span-3 space-y-6">
+            {/* STUDENTS TAB */}
+            {activeTab === 'students' && (
+              <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm">
+                <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base mb-4">Enrolled Students ({selectedBatch.students?.length || 0})</h3>
+                {selectedBatch.students?.length === 0 ? (
+                  <p className="text-slate-500 text-xs py-8 text-center">No students currently enrolled in this batch.</p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {subBatches.map((sub, idx) => (
-                      <div 
-                        key={sub._id} 
-                        className="p-4 rounded-xl border border-border bg-card hover:border-emerald-500/20 transition-all flex items-start gap-4 group hover:shadow-sm"
-                      >
-                        <div className="h-10 w-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 font-bold text-sm flex items-center justify-center shrink-0 border border-emerald-100 dark:border-emerald-950">
-                          {idx + 1}
+                    {selectedBatch.students.map(student => (
+                      <div key={student._id} className="p-3 border border-slate-100 dark:border-slate-800 rounded-xl bg-slate-50 dark:bg-slate-800/30 flex justify-between items-center">
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{student.name}</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">{student.email}</p>
                         </div>
-                        <div className="space-y-1">
-                          <h4 className="font-bold text-sm text-foreground group-hover:text-emerald-500 transition-colors">{sub.title}</h4>
-                          <p className="text-xs text-muted-foreground leading-relaxed">{sub.description}</p>
-                          <div className="flex items-center gap-1.5 pt-2 text-[10px] text-muted-foreground font-semibold">
-                            <Badge variant="secondary" className="px-1.5 py-0">
-                              Order: {sub.order}
-                            </Badge>
-                          </div>
-                        </div>
+                        <span className="text-[10px] text-slate-400">{student.phone || 'N/A'}</span>
                       </div>
                     ))}
                   </div>
                 )}
-              </CardContent>
-            </Card>
-          </div>
-        ) : (
-          /* Grid View of Batches */
-          <div>
-            {batches.length === 0 ? (
-              <Card>
-                <CardContent className="py-20 text-center max-w-md mx-auto space-y-4">
-                  <BookOpen className="w-12 h-12 text-emerald-500 mx-auto bg-emerald-500/10 p-2.5 rounded-full" />
-                  <h3 className="text-lg font-bold">No Batches Found</h3>
-                  <p className="text-muted-foreground text-sm">
-                    You have not assigned or created any student batches yet. Let's create your first batch now!
-                  </p>
-                  <Button 
-                    onClick={() => setShowBatchModal(true)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                  >
-                    Create First Batch
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-                {batches.map(batch => (
-                  <Card 
-                    key={batch._id} 
-                    onClick={() => handleBatchClick(batch)}
-                    className="overflow-hidden hover:shadow-card hover:border-emerald-500/30 transition-all group duration-300 cursor-pointer"
-                  >
-                    <div className="h-32 bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center relative">
-                      {batch.thumbnail?.url ? (
-                        <img src={batch.thumbnail.url} alt={batch.title} className="w-full h-full object-cover" />
-                      ) : (
-                        <School className="w-10 h-10 text-white/50" />
-                      )}
-                      <Badge className="absolute top-3 right-3 bg-white/20 backdrop-blur-md border border-white/10 text-white hover:bg-white/30">
-                        {batch.category}
-                      </Badge>
-                    </div>
-                    <CardContent className="p-5">
-                      <h3 className="font-semibold text-foreground mb-1 line-clamp-1 group-hover:text-emerald-500 transition-colors">{batch.title}</h3>
-                      <p className="text-xs text-muted-foreground mb-4 line-clamp-2">{batch.description}</p>
-                      
-                      <div className="flex items-center justify-between text-xs text-muted-foreground pt-3 border-t border-border mb-3">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-emerald-500" /> {batch.duration || '10 Weeks'}
-                        </span>
-                        <span className="flex items-center gap-1 font-semibold text-foreground bg-accent/50 px-2 py-1 rounded-lg">
-                          <Users className="w-3.5 h-3.5 text-blue-500" /> {batch.enrolledStudents || 0} Students
-                        </span>
-                      </div>
+              </div>
+            )}
 
-                      <div className="flex gap-2 pt-1">
-                        <Button 
-                          size="sm"
-                          variant="outline"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedBatch(batch);
-                            setSubBatchForm(prev => ({ ...prev, order: 1 }));
-                            setShowSubBatchModal(true);
-                          }}
-                          className="flex-1 h-8 text-xs font-bold border-emerald-200 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-950 dark:hover:bg-emerald-950/20"
+            {/* COURSES TAB */}
+            {activeTab === 'courses' && (
+              <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm space-y-6">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base">Batch Courses ({selectedBatch.courses?.length || 0})</h3>
+                  <button
+                    onClick={() => setShowCourseModal(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold shadow-sm"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Create Course inside Batch
+                  </button>
+                </div>
+
+                {selectedBatch.courses?.length === 0 ? (
+                  <p className="text-slate-500 text-xs py-8 text-center">No courses currently associated with this batch.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {selectedBatch.courses.map(course => (
+                      <div key={course._id} className="p-4 border border-slate-100 dark:border-slate-800 rounded-2xl bg-slate-50 dark:bg-slate-800/30 flex flex-col justify-between h-40">
+                        <div className="flex gap-3">
+                          <img 
+                            src={course.thumbnail?.url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=500&auto=format&fit=crop'} 
+                            alt={course.title}
+                            className="w-14 h-14 object-cover rounded-lg bg-slate-200"
+                          />
+                          <div className="overflow-hidden">
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug line-clamp-2">{course.title}</p>
+                            <p className="text-[10px] text-slate-400 mt-1">{course.category} • {course.level}</p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => navigate(`/admin/courses/${course._id}/content`)} // Reuse the existing curriculum content editor
+                          className="w-full py-1.5 mt-4 bg-slate-100 hover:bg-primary hover:text-white dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1 border border-slate-200 dark:border-slate-700"
                         >
-                          <Plus className="w-3.5 h-3.5 mr-1" /> Add Sub-batch
-                        </Button>
-                        <Button 
-                          size="sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleBatchClick(batch);
-                          }}
-                          className="flex-1 h-8 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
-                        >
-                          View Modules
-                        </Button>
+                          <ExternalLink className="w-3.5 h-3.5" /> Manage Content (Modules, Lectures)
+                        </button>
                       </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ASSIGNMENTS TAB */}
+            {activeTab === 'assignments' && (
+              <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm space-y-6">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base">Assignments ({assignments.length})</h3>
+                  {selectedBatch.courses?.length > 0 && (
+                    <button
+                      onClick={() => {
+                        setAssignmentForm(prev => ({ ...prev, courseId: selectedBatch.courses[0]._id }));
+                        setShowAssignmentModal(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold shadow-sm"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Create Assignment
+                    </button>
+                  )}
+                </div>
+
+                {assignments.length === 0 ? (
+                  <p className="text-slate-500 text-xs py-8 text-center">No assignments published for this batch.</p>
+                ) : (
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {assignments.map(assignment => (
+                      <div key={assignment._id} className="py-4 flex justify-between items-center gap-4">
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{assignment.title}</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">Course: {assignment.courseId?.title}</p>
+                          <p className="text-[10px] text-slate-500 mt-1 flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-red-400" /> Due: {new Date(assignment.dueDate).toLocaleDateString()} {new Date(assignment.dueDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => handleViewSubmissions(assignment)}
+                          className="px-3.5 py-1.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-lg transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1"
+                        >
+                          Submissions
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* QUIZZES TAB */}
+            {activeTab === 'quizzes' && (
+              <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-6 rounded-2xl shadow-sm space-y-6">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-bold text-slate-800 dark:text-slate-100 text-base">Quizzes & Tests ({quizzes.length})</h3>
+                  {selectedBatch.courses?.length > 0 && (
+                    <button
+                      onClick={() => {
+                        setQuizForm(prev => ({ ...prev, courseId: selectedBatch.courses[0]._id }));
+                        setShowQuizModal(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-primary hover:bg-primary/90 text-white rounded-xl text-xs font-bold shadow-sm"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Create Quiz
+                    </button>
+                  )}
+                </div>
+
+                {quizzes.length === 0 ? (
+                  <p className="text-slate-500 text-xs py-8 text-center">No quizzes published for this batch.</p>
+                ) : (
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {quizzes.map(quiz => (
+                      <div key={quiz._id} className="py-4 flex justify-between items-center gap-4">
+                        <div>
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{quiz.title}</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">Course: {quiz.courseId?.title} • Questions: {quiz.questions?.length}</p>
+                          <p className="text-[10px] text-slate-500 mt-1 flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-red-400" /> Deadline: {new Date(quiz.dueDate).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => handleViewAttempts(quiz)}
+                          className="px-3.5 py-1.5 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-lg transition-all border border-slate-200 dark:border-slate-700 flex items-center gap-1"
+                        >
+                          View Results
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
-        )
-      ) : (
-        /* Enrollment Requests list view */
-        <Card className="overflow-hidden">
-          <CardHeader>
-            <CardTitle className="text-lg">Pending student enrollments waiting for verification</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            {requests.length === 0 ? (
-              <div className="py-16 text-center space-y-3">
-                <Check className="w-12 h-12 text-emerald-500 mx-auto bg-emerald-500/10 p-2.5 rounded-full" />
-                <h3 className="text-lg font-semibold">All Caught Up!</h3>
-                <p className="text-muted-foreground text-sm max-w-sm mx-auto">There are no pending student enrollment requests for your courses.</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Student Info</TableHead>
-                      <TableHead>Requested Batch</TableHead>
-                      <TableHead>Requested On</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {requests.map(req => (
-                      <TableRow key={req._id} className="hover:bg-accent/20">
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <Avatar name={req.studentId?.name || 'Student'} className="h-9 w-9 bg-emerald-500/10 text-emerald-600 font-bold" />
-                            <div>
-                              <p className="font-semibold text-sm text-foreground">{req.studentId?.name || 'Unknown student'}</p>
-                              <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
-                                <span className="flex items-center gap-1"><Mail className="w-3 h-3" /> {req.studentId?.email}</span>
-                                <span className="flex items-center gap-1"><Phone className="w-3 h-3" /> {req.studentId?.phone}</span>
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div>
-                            <p className="font-medium text-sm text-foreground">{req.courseId?.title || 'Unknown Batch'}</p>
-                            <Badge variant="outline" className="mt-1 text-[10px] px-1.5 py-0">
-                              {req.courseId?.category}
-                            </Badge>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {formatDate(req.createdAt)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              size="sm"
-                              disabled={processingId !== null}
-                              onClick={() => handleApprove(req._id)}
-                              className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1 px-3"
-                            >
-                              {processingId === req._id ? (
-                                <div className="h-3 w-3 animate-spin rounded-full border border-white border-t-transparent" />
-                              ) : (
-                                <Check className="w-3.5 h-3.5" />
-                              )}
-                              Approve
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={processingId !== null}
-                              onClick={() => openRejectModal(req._id)}
-                              className="h-8 border-red-200 text-red-600 hover:bg-red-50 dark:border-red-950 dark:hover:bg-red-950/20 text-xs font-bold gap-1 px-3"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                              Reject
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        </div>
       )}
 
-      {/* Create Batch Modal */}
-      {showBatchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-lg p-6 shadow-2xl animate-scale-in">
-            <div className="flex items-center justify-between pb-4 border-b border-border mb-4">
-              <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <School className="w-5 h-5 text-emerald-500" /> Create New Batch
-              </h3>
-              <button onClick={() => setShowBatchModal(false)} className="text-muted-foreground hover:text-foreground">
-                <X className="w-5 h-5" />
-              </button>
+      {/* Course Modal */}
+      {showCourseModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 w-full max-w-lg rounded-2xl shadow-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/80 flex justify-between items-center">
+              <h3 className="font-bold font-display text-slate-800 dark:text-slate-100 text-sm">Create Course inside Batch</h3>
+              <button onClick={() => setShowCourseModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
-
-            <form onSubmit={handleCreateBatch} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Batch (Course) Title *</label>
+            <form onSubmit={handleCreateCourse} className="p-6 space-y-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Course Title</label>
                 <input
                   type="text"
                   required
-                  value={batchForm.title}
-                  onChange={(e) => setBatchForm(prev => ({ ...prev, title: e.target.value }))}
-                  placeholder="e.g. Web Development Masterclass"
-                  className="w-full p-2.5 rounded-xl border border-border bg-accent/20 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm text-foreground"
+                  placeholder="e.g. Accounts Chapter 4 Mastery"
+                  value={courseForm.title}
+                  onChange={(e) => setCourseForm({ ...courseForm, title: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
                 />
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Description *</label>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Description</label>
                 <textarea
                   required
-                  value={batchForm.description}
-                  onChange={(e) => setBatchForm(prev => ({ ...prev, description: e.target.value }))}
-                  placeholder="Provide a description detailing what student will learn in this batch."
-                  className="w-full h-24 p-2.5 rounded-xl border border-border bg-accent/20 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm text-foreground resize-none"
+                  placeholder="Course concepts covered, expectations..."
+                  value={courseForm.description}
+                  onChange={(e) => setCourseForm({ ...courseForm, description: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs h-20"
                 />
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">Category *</label>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Category</label>
                   <select
-                    value={batchForm.category}
-                    onChange={(e) => setBatchForm(prev => ({ ...prev, category: e.target.value }))}
-                    className="w-full p-2.5 rounded-xl border border-border bg-card focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm text-foreground"
+                    value={courseForm.category}
+                    onChange={(e) => setCourseForm({ ...courseForm, category: e.target.value })}
+                    className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
                   >
-                    <option value="Development">Development</option>
-                    <option value="AI & ML">AI & ML</option>
-                    <option value="Data Science">Data Science</option>
-                    <option value="Programming">Programming</option>
                     <option value="CA Foundation">CA Foundation</option>
+                    <option value="CA Intermediate">CA Intermediate</option>
+                    <option value="CA Final">CA Final</option>
+                    <option value="Programming">Programming</option>
                   </select>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-foreground mb-1">Duration *</label>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Duration</label>
                   <input
                     type="text"
-                    required
-                    value={batchForm.duration}
-                    onChange={(e) => setBatchForm(prev => ({ ...prev, duration: e.target.value }))}
-                    placeholder="e.g. 12 Weeks or 120 hours"
-                    className="w-full p-2.5 rounded-xl border border-border bg-accent/20 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm text-foreground"
+                    value={courseForm.duration}
+                    onChange={(e) => setCourseForm({ ...courseForm, duration: e.target.value })}
+                    className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Thumbnail Image URL (Optional)</label>
-                <input
-                  type="url"
-                  value={batchForm.thumbnailUrl}
-                  onChange={(e) => setBatchForm(prev => ({ ...prev, thumbnailUrl: e.target.value }))}
-                  placeholder="e.g. https://images.unsplash.com/photo-..."
-                  className="w-full p-2.5 rounded-xl border border-border bg-accent/20 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm text-foreground"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Difficulty Level</label>
-                <div className="flex gap-4">
-                  {['Beginner', 'Intermediate', 'Advanced'].map(lvl => (
-                    <label key={lvl} className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
-                      <input
-                        type="radio"
-                        name="level"
-                        checked={batchForm.level === lvl}
-                        onChange={() => setBatchForm(prev => ({ ...prev, level: lvl }))}
-                        className="accent-emerald-600"
-                      />
-                      {lvl}
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-border mt-6">
-                <Button
+              <div className="flex gap-3 justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+                <button
                   type="button"
-                  variant="ghost"
-                  onClick={() => setShowBatchModal(false)}
+                  onClick={() => setShowCourseModal(false)}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300 font-semibold text-xs"
                 >
                   Cancel
-                </Button>
-                <Button
+                </button>
+                <button
                   type="submit"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6"
+                  className="px-4 py-2 bg-primary text-white font-semibold text-xs rounded-xl"
                 >
-                  Create Batch
-                </Button>
+                  Create Course
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Create Sub-Batch Modal */}
-      {showSubBatchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-2xl animate-scale-in">
-            <div className="flex items-center justify-between pb-4 border-b border-border mb-4">
-              <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <Layers className="w-5 h-5 text-emerald-500" /> Add New Sub-Batch
-              </h3>
-              <button onClick={() => setShowSubBatchModal(false)} className="text-muted-foreground hover:text-foreground">
-                <X className="w-5 h-5" />
-              </button>
+      {/* Assignment Modal */}
+      {showAssignmentModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 w-full max-w-lg rounded-2xl shadow-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/80 flex justify-between items-center">
+              <h3 className="font-bold font-display text-slate-800 dark:text-slate-100 text-sm">Publish Assignment</h3>
+              <button onClick={() => setShowAssignmentModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
-
-            <form onSubmit={handleCreateSubBatch} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Sub-Batch (Module) Title *</label>
+            <form onSubmit={handleCreateAssignment} className="p-6 space-y-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Select Course</label>
+                <select
+                  required
+                  value={assignmentForm.courseId}
+                  onChange={(e) => setAssignmentForm({ ...assignmentForm, courseId: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                >
+                  {selectedBatch.courses.map(c => (
+                    <option key={c._id} value={c._id}>{c.title}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Assignment Title</label>
                 <input
                   type="text"
                   required
-                  value={subBatchForm.title}
-                  onChange={(e) => setSubBatchForm(prev => ({ ...prev, title: e.target.value }))}
-                  placeholder="e.g. HTML & CSS Basics"
-                  className="w-full p-2.5 rounded-xl border border-border bg-accent/20 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm text-foreground"
+                  placeholder="e.g. Chapter 4 Practice Homework"
+                  value={assignmentForm.title}
+                  onChange={(e) => setAssignmentForm({ ...assignmentForm, title: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
                 />
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Description *</label>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Instructions</label>
                 <textarea
                   required
-                  value={subBatchForm.description}
-                  onChange={(e) => setSubBatchForm(prev => ({ ...prev, description: e.target.value }))}
-                  placeholder="Describe the topics and content covered in this sub-batch module."
-                  className="w-full h-24 p-2.5 rounded-xl border border-border bg-accent/20 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm text-foreground resize-none"
+                  placeholder="Explain submission instructions, files to upload, etc."
+                  value={assignmentForm.description}
+                  onChange={(e) => setAssignmentForm({ ...assignmentForm, description: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs h-24"
                 />
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-foreground mb-1">Sorting Order</label>
+              <div className="space-y-1">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Due Date & Time</label>
                 <input
-                  type="number"
+                  type="datetime-local"
                   required
-                  value={subBatchForm.order}
-                  onChange={(e) => setSubBatchForm(prev => ({ ...prev, order: Number(e.target.value) }))}
-                  className="w-full p-2.5 rounded-xl border border-border bg-accent/20 focus:outline-none focus:ring-1 focus:ring-emerald-500 text-sm text-foreground"
+                  value={assignmentForm.dueDate}
+                  onChange={(e) => setAssignmentForm({ ...assignmentForm, dueDate: e.target.value })}
+                  className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
                 />
               </div>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-border mt-6">
-                <Button
+              <div className="flex gap-3 justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+                <button
                   type="button"
-                  variant="ghost"
-                  onClick={() => setShowSubBatchModal(false)}
+                  onClick={() => setShowAssignmentModal(false)}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300 font-semibold text-xs"
                 >
                   Cancel
-                </Button>
-                <Button
+                </button>
+                <button
                   type="submit"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6"
+                  className="px-4 py-2 bg-primary text-white font-semibold text-xs rounded-xl"
                 >
-                  Add Sub-batch
-                </Button>
+                  Publish
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Rejection Reason Modal */}
-      {showRejectModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-6 shadow-2xl animate-scale-in">
-            <div className="flex items-center gap-3 text-red-600 mb-4">
-              <ShieldAlert className="w-6 h-6" />
-              <h3 className="text-lg font-bold text-foreground">Reject Enrollment Request</h3>
+      {/* Submissions Modal */}
+      {showSubmissionsModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 w-full max-w-3xl rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/80 flex justify-between items-center">
+              <div>
+                <h3 className="font-bold font-display text-slate-800 dark:text-slate-100 text-sm">Submissions: {selectedAssignment?.title}</h3>
+                <p className="text-[10px] text-slate-400 mt-0.5">Grade student homework submissions</p>
+              </div>
+              <button onClick={() => setShowSubmissionsModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             
-            <p className="text-sm text-muted-foreground mb-4">
-              Are you sure you want to reject this student's enrollment request? Please provide a reason to help them understand.
-            </p>
+            <div className="p-6 overflow-y-auto flex-1 grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Left Column: Submissions List */}
+              <div className="space-y-4">
+                <h4 className="font-bold text-slate-800 dark:text-slate-100 text-xs uppercase tracking-wider">Submissions ({submissions.length})</h4>
+                {submissions.length === 0 ? (
+                  <p className="text-slate-500 text-xs py-8 text-center">No submissions yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {submissions.map(sub => (
+                      <div 
+                        key={sub._id}
+                        onClick={() => setGradingForm({ submissionId: sub._id, grade: sub.grade || '', feedback: sub.feedback || '' })}
+                        className={`p-3 border rounded-xl cursor-pointer transition-all ${
+                          gradingForm.submissionId === sub._id 
+                            ? 'border-primary bg-primary/5' 
+                            : 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20'
+                        }`}
+                      >
+                        <div className="flex justify-between items-center">
+                          <p className="text-xs font-bold text-slate-800 dark:text-slate-200">{sub.studentId?.name}</p>
+                          <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase ${
+                            sub.status === 'graded' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'
+                          }`}>{sub.status}</span>
+                        </div>
+                        {sub.content && (
+                          <p className="text-[11px] text-slate-500 mt-2 line-clamp-2 italic">"{sub.content}"</p>
+                        )}
+                        <p className="text-[9px] text-slate-400 mt-2">Submitted: {new Date(sub.submittedAt).toLocaleDateString()}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            <textarea
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="e.g. Please complete your registration details or contact administration."
-              className="w-full h-24 p-3 rounded-xl border border-border bg-accent/30 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 mb-6 text-foreground resize-none"
-            />
+              {/* Right Column: Grading Form */}
+              <div className="border-t md:border-t-0 md:border-l border-slate-100 dark:border-slate-800 p-4 space-y-4">
+                <h4 className="font-bold text-slate-800 dark:text-slate-100 text-xs uppercase tracking-wider">Grade Submission</h4>
+                {!gradingForm.submissionId ? (
+                  <p className="text-slate-500 text-xs py-12 text-center">Select a submission from the list to start grading.</p>
+                ) : (
+                  <form onSubmit={handleGradeSubmission} className="space-y-4">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Grade / Score *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. A+, 95/100, Excellent"
+                        value={gradingForm.grade}
+                        onChange={(e) => setGradingForm({ ...gradingForm, grade: e.target.value })}
+                        className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Feedback comments</label>
+                      <textarea
+                        placeholder="Provide student feedback on where they can improve..."
+                        value={gradingForm.feedback}
+                        onChange={(e) => setGradingForm({ ...gradingForm, feedback: e.target.value })}
+                        className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs h-24"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-sm transition-colors flex items-center justify-center gap-1"
+                    >
+                      <Send className="w-3.5 h-3.5" /> Submit Grade
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
-            <div className="flex justify-end gap-3">
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setShowRejectModal(false);
-                  setSelectedRequestId(null);
-                }}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleReject}
-                className="bg-red-600 hover:bg-red-700 text-white font-bold"
-              >
-                Reject Request
-              </Button>
+      {/* Quiz Modal */}
+      {showQuizModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/80 flex justify-between items-center">
+              <h3 className="font-bold font-display text-slate-800 dark:text-slate-100 text-sm">Create New Quiz</h3>
+              <button onClick={() => setShowQuizModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            
+            <form onSubmit={handleCreateQuiz} className="p-6 overflow-y-auto flex-1 space-y-6">
+              {/* Info */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Select Course</label>
+                  <select
+                    required
+                    value={quizForm.courseId}
+                    onChange={(e) => setQuizForm({ ...quizForm, courseId: e.target.value })}
+                    className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                  >
+                    {selectedBatch.courses.map(c => (
+                      <option key={c._id} value={c._id}>{c.title}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Quiz Title</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Accounts Chapter 4 Quick Test"
+                    value={quizForm.title}
+                    onChange={(e) => setQuizForm({ ...quizForm, title: e.target.value })}
+                    className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Duration (minutes)</label>
+                  <input
+                    type="number"
+                    required
+                    value={quizForm.duration}
+                    onChange={(e) => setQuizForm({ ...quizForm, duration: parseInt(e.target.value) })}
+                    className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Deadline</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={quizForm.dueDate}
+                    onChange={(e) => setQuizForm({ ...quizForm, dueDate: e.target.value })}
+                    className="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Dynamic Questions List */}
+              <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex justify-between items-center">
+                  <h4 className="font-bold text-slate-800 dark:text-slate-100 text-xs uppercase tracking-wider">Questions</h4>
+                  <button
+                    type="button"
+                    onClick={handleAddQuestion}
+                    className="px-3 py-1 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold text-[10px] rounded-lg border border-slate-200 dark:border-slate-700 flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Question
+                  </button>
+                </div>
+
+                {quizForm.questions.map((quest, qIdx) => (
+                  <div key={qIdx} className="p-4 border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 rounded-2xl space-y-3 relative">
+                    {quizForm.questions.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveQuestion(qIdx)}
+                        className="absolute right-3 top-3 text-red-500 hover:bg-red-500/10 p-1.5 rounded-lg"
+                      >
+                        <Trash className="w-4 h-4" />
+                      </button>
+                    )}
+
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Question {qIdx + 1}</span>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. What is the basic rule of Debit and Credit?"
+                        value={quest.questionText}
+                        onChange={(e) => handleQuestionChange(qIdx, 'questionText', e.target.value)}
+                        className="w-full px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      {quest.options.map((opt, optIdx) => (
+                        <div key={optIdx} className="space-y-1">
+                          <label className="text-[9px] font-semibold text-slate-400">Option {optIdx + 1}</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder={`Option ${optIdx + 1}`}
+                            value={opt}
+                            onChange={(e) => handleOptionChange(qIdx, optIdx, e.target.value)}
+                            className="w-full px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 pt-2">
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-bold text-slate-400 uppercase">Correct Option Index</label>
+                        <select
+                          value={quest.correctOptionIndex}
+                          onChange={(e) => handleQuestionChange(qIdx, 'correctOptionIndex', parseInt(e.target.value))}
+                          className="w-full px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                        >
+                          <option value={0}>Option 1</option>
+                          <option value={1}>Option 2</option>
+                          <option value={2}>Option 3</option>
+                          <option value={3}>Option 4</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[9px] font-bold text-slate-400 uppercase">Points / Weight</label>
+                        <input
+                          type="number"
+                          value={quest.points}
+                          onChange={(e) => handleQuestionChange(qIdx, 'points', parseInt(e.target.value))}
+                          className="w-full px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 outline-none text-xs"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Form Actions */}
+              <div className="flex gap-3 justify-end pt-4 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowQuizModal(false)}
+                  className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-600 dark:text-slate-300 font-semibold text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-primary text-white font-semibold text-xs rounded-xl"
+                >
+                  Publish Quiz
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Attempts Modal */}
+      {showAttemptsModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex justify-center items-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 w-full max-w-2xl rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800/80 flex justify-between items-center">
+              <div>
+                <h3 className="font-bold font-display text-slate-800 dark:text-slate-100 text-sm">Quiz Results: {selectedQuiz?.title}</h3>
+                <p className="text-[10px] text-slate-400 mt-0.5">View scores and completion statuses</p>
+              </div>
+              <button onClick={() => setShowAttemptsModal(false)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto flex-1">
+              {attempts.length === 0 ? (
+                <p className="text-slate-500 text-xs py-8 text-center">No student has attempted this quiz yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 uppercase text-[10px] font-bold">
+                        <th className="py-2.5">Student Name</th>
+                        <th className="py-2.5">Email</th>
+                        <th className="py-2.5">Score</th>
+                        <th className="py-2.5">Percentage</th>
+                        <th className="py-2.5">Date Attempted</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50 dark:divide-slate-800/60 font-semibold text-slate-700 dark:text-slate-300">
+                      {attempts.map(att => {
+                        const pct = Math.round((att.score / att.totalPoints) * 100);
+                        return (
+                          <tr key={att._id}>
+                            <td className="py-3 font-bold text-slate-800 dark:text-slate-200">{att.studentId?.name}</td>
+                            <td className="py-3 text-slate-500">{att.studentId?.email}</td>
+                            <td className="py-3">{att.score} / {att.totalPoints}</td>
+                            <td className="py-3">
+                              <span className={`px-2 py-0.5 rounded-full font-extrabold ${
+                                pct >= 80 ? 'bg-emerald-500/10 text-emerald-600' : pct >= 50 ? 'bg-amber-500/10 text-amber-600' : 'bg-red-500/10 text-red-500'
+                              }`}>{pct}%</span>
+                            </td>
+                            <td className="py-3 text-slate-400">{new Date(att.submittedAt).toLocaleDateString()}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>
       )}
     </div>
   );
-}
+};
+
+export default TeacherBatches;

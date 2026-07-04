@@ -61,7 +61,10 @@ const Faculty = () => {
                 {/* Faculty Image */}
                 <div className="relative mb-6">
                   <img
-                    src={member.image?.url || `https://ui-avatars.com/api/?name=${member.name}&background=3B82F6&color=fff&size=256`}
+                    src={(!member.image?.url || member.image.url.includes('avatar-placeholder.png'))
+                      ? `https://ui-avatars.com/api/?name=${encodeURIComponent(member.name)}&background=3B82F6&color=fff&size=256`
+                      : member.image.url
+                    }
                     alt={member.name}
                     className="w-32 h-32 rounded-full mx-auto object-cover border-4 border-primary-100 dark:border-primary-900"
                   />

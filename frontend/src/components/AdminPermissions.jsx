@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
+import { adminAPI } from '../services/api';
 import { Lock, Save, RotateCcw } from 'lucide-react';
 
 export default function AdminPermissions() {
@@ -23,13 +23,7 @@ export default function AdminPermissions() {
   const fetchPermissions = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}/approvals/admin/permissions`,
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
+      const response = await adminAPI.getAllPermissions();
       setPermissions(response.data.data.permissions);
     } catch (error) {
       console.error('Error fetching permissions:', error);
@@ -54,12 +48,7 @@ export default function AdminPermissions() {
   const handleSavePermissions = async () => {
     try {
       setSaving(true);
-      const token = localStorage.getItem('token');
-      await axios.put(
-        `${import.meta.env.VITE_API_URL}/approvals/admin/permissions/${selectedRole}`,
-        { permissions: localPermissions.permissions },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await adminAPI.updatePermissions(selectedRole, { permissions: localPermissions.permissions });
       await fetchPermissions();
       alert('Permissions updated successfully!');
     } catch (error) {

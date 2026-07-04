@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import { studentAPI } from '../../services/api';
-import { Bell, CheckCircle2, AlertTriangle, Info, RefreshCw } from 'lucide-react';
+import { Bell, CheckCircle2, AlertTriangle, Info, RefreshCw, Paperclip, Download } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import {
   Card,
   CardHeader,
@@ -32,12 +34,15 @@ export default function StudentNotifications() {
     loadNotifications();
   }, [loadNotifications]);
 
-  // Sort notifications from newest to oldest based on createdAt
-  const sortedNotifications = [...notifications].sort((a, b) => {
-    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
-  });
+  // Sort and filter out expired notifications
+  const sortedNotifications = [...notifications]
+    .filter(n => !n.expiryDate || new Date(n.expiryDate) >= new Date())
+    .sort((a, b) => {
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+    });
 
-  const generalNotifications = sortedNotifications.filter(n => n.section === 'general');
+  // 'system' notifications (e.g. admin-wide announcements) are shown under the General tab
+  const generalNotifications = sortedNotifications.filter(n => n.section === 'general' || n.section === 'system');
   const courseNotifications = sortedNotifications.filter(n => n.section === 'course');
 
   const displayNotifications = activeTab === 'general' ? generalNotifications : courseNotifications;
@@ -194,8 +199,17 @@ export default function StudentNotifications() {
 
                     <div className="flex-1">
                       <div className="flex flex-wrap items-center gap-2 justify-between">
-                        <h3 className="font-semibold text-foreground">
+                        <h3 className="font-semibold text-foreground flex items-center gap-2">
                           {notification.title}
+                          {(notification.priority === 'high' || notification.priority === 'urgent') && (
+                            <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold uppercase tracking-wide border ${
+                              notification.priority === 'urgent'
+                                ? 'bg-red-500/10 text-red-500 border-red-500/20'
+                                : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                            }`}>
+                              {notification.priority}
+                            </span>
+                          )}
                         </h3>
                         {notification.courseName && (
                           <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-primary/10 text-primary border border-primary/20">
@@ -204,12 +218,27 @@ export default function StudentNotifications() {
                         )}
                       </div>
 
-                      <p className="text-sm text-foreground/80 mt-1">
-                        {notification.message}
-                      </p>
+                      <div className="text-sm text-foreground/85 mt-1.5 prose dark:prose-invert max-w-none">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{notification.message}</ReactMarkdown>
+                      </div>
+
+                      {notification.attachment?.url && (
+                        <div className="mt-3 flex items-center">
+                          <a
+                            href={notification.attachment.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer"
+                          >
+                            <Paperclip className="w-3.5 h-3.5" />
+                            <span>{notification.attachment.name || 'Attachment'}</span>
+                            <Download className="w-3.5 h-3.5 ml-1 text-muted-foreground" />
+                          </a>
+                        </div>
+                      )}
 
                       {notification.createdAt && (
-                        <p className="text-xs text-muted-foreground mt-2">
+                        <p className="text-xs text-muted-foreground mt-2.5">
                           {formatDateTime(notification.createdAt)}
                         </p>
                       )}
